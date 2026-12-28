@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BriefReady</title>
+<style>
+:root{color-scheme:light dark}
+body{font:16px/1.5 system-ui,sans-serif;max-width:70rem;margin:auto;padding:1rem}
+textarea,input,select,button{font:inherit;padding:.4rem}
+textarea,input[type=text]{width:100%;box-sizing:border-box}
+.cols{display:grid;grid-template-columns:1fr 2fr;gap:1.5rem}
+@media(max-width:700px){.cols{grid-template-columns:1fr}}
+pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.item{border-top:1px solid #8886;padding:.6rem 0}
+.row{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}
+q{opacity:.75}
+#message{font-weight:600}
+</style></head><body>
+<h1>BriefReady</h1>
+<p>Turn a client’s request into a brief. Missing details are flagged, not guessed. The text you paste is sent to Google’s Gemini API.</p>
+<textarea id="input" rows="7" aria-label="Client request" placeholder="Paste one project request"></textarea>
+<div class="row"><button id="analyse">Analyse</button> <span id="count"></span></div>
+<p id="message" role="status"></p>
+<div id="result" class="cols" hidden>
+  <section><h2>Original request</h2><pre id="original"></pre></section>
+  <section>
+    <h2>Review</h2><div id="items"></div>
+    <h2>Deliverables checklist</h2><div id="checklist"></div>
+    <h2>Brief</h2><p id="stale" hidden>You edited the brief by hand, so item changes are not applied to it. <button id="rebuild">Replace with item version</button></p>
+    <textarea id="brief" rows="22" aria-label="Project brief"></textarea><button id="copyBrief">Copy brief</button>
+    <h2>Client questions</h2><div id="questions"></div>
+    <div class="row"><button id="addQuestion">Add question</button><button id="copyQuestions">Copy questions</button></div>
+  </section>
+</div>
+<script src="app.js"></script>
+</body></html>
