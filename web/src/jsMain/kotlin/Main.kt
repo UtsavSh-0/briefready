@@ -2,7 +2,7 @@ import kotlinx.browser.document
 import kotlinx.browser.localStorage
 import kotlinx.browser.window
 import kotlinx.html.*
-import kotlinx.html.dom.append
+import kotlinx.html.dom.append as render
 import kotlinx.html.js.*
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -33,7 +33,7 @@ private fun outputs() {
     if (!briefEdited) brief.value = buildBrief(items)
     el("checklist").apply {
         innerHTML = ""
-        append {
+        render {
             checklist(items).forEach { line ->
                 div { label { if (line != TBC) input(InputType.checkBox) {}; +" $line" } }
             }
@@ -49,7 +49,7 @@ private fun change(id: String, edit: (Item) -> Item) {
 private fun drawItems() {
     el("items").apply {
         innerHTML = ""
-        append {
+        render {
             Category.entries.forEach { c ->
                 h3 { +c.title }
                 items.filter { it.category == c }.forEach { item ->
@@ -103,7 +103,7 @@ private fun drawQuestions() {
     (el("addQuestion") as HTMLButtonElement).disabled = questions.size >= 7
     el("questions").apply {
         innerHTML = ""
-        append {
+        render {
             questions.forEachIndexed { i, question ->
                 div("item") {
                     input(InputType.text) {
