@@ -6,8 +6,9 @@ Turns one client request into an editable project brief without guessing missing
 - `server`: Ktor. `POST /api/analyse` calls Gemini (Interactions API, structured JSON, `store=false`) and serves the frontend.
 - `web`: Kotlin/JS, kotlinx.html, plain HTML/CSS.
 
-The AI only extracts items and drafts questions. Code checks every quote (one retry, then MISSING),
-makes CONFIRMED text equal to its quote, marks common vague words UNCLEAR and builds the brief.
+The AI extracts items and decision-tagged questions. Code checks every quote (one retry, then MISSING),
+ensures pages, features, deadline, content, definition of done, responsibilities and budget are covered,
+marks common vague words UNCLEAR, orders questions for unsettled decisions and builds the brief.
 Limits of this: a real quote can still be misread or filed in the wrong category, and contradictions
 depend on the model. Review the items before sending anything.
 

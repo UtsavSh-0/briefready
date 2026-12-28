@@ -1,6 +1,10 @@
 const val TBC = "To be confirmed"
 private val marks = "\"“”„«»‘’‚`´"
 private val vague = Regex("\\b(modern|simple|quickly|quick|asap|soon|nice|clean|easy|fast|professional|user[- ]friendly|as soon as possible)\\b")
+private val deadlineVague = Regex("\\b(quickly|quick|asap|soon|as soon as possible)\\b")
+private val standaloneDeadlineVague = Regex("^(quickly|quick|asap|soon|as soon as possible)[.!?]*$")
+private val modern = Regex("\\bmodern\\b")
+private val standaloneModern = Regex("^modern[.!?]*$")
 
 fun normalise(s: String) = s.lowercase().map { if (it in marks) '\'' else it }.joinToString("")
     .replace(Regex("\\s+"), " ").trim()
@@ -22,18 +26,62 @@ fun quoteExists(quote: String, request: String): Boolean {
     return false
 }
 
-fun clean(request: String, review: Review) = review.copy(
-    items = review.items.mapIndexed { n, it ->
-        val item = it.copy(id = "i${n + 1}", byUser = false)
+fun clean(request: String, review: Review): Review {
+    val cleaned = review.items.map { item ->
         val quote = bare(item.quote)
-        when {
-            item.status == Status.MISSING || !quoteExists(quote, request) -> item.copy(status = Status.MISSING, quote = "")
-            item.status == Status.UNCLEAR || vague.containsMatchIn(normalise(quote)) -> item.copy(status = Status.UNCLEAR, quote = quote)
-            else -> item.copy(text = quote, quote = quote) // confirmed text can add nothing
+        val decision = when {
+            standaloneDeadlineVague.matches(normalise(quote)) -> Decision.DEADLINE
+            standaloneModern.matches(normalise(quote)) -> Decision.FEATURES
+            else -> item.decision
         }
-    },
-    questions = review.questions.filter { it.isNotBlank() }.take(7),
-)
+        val status = when {
+            item.status == Status.MISSING || !quoteExists(quote, request) -> Status.MISSING
+            item.status == Status.UNCLEAR || vague.containsMatchIn(normalise(quote)) -> Status.UNCLEAR
+            else -> Status.CONFIRMED
+        }
+        val text = when (status) {
+            Status.CONFIRMED -> quote
+            Status.UNCLEAR -> item.text.ifBlank { quote }
+            Status.MISSING -> item.text.ifBlank { decision.missingText }
+        }
+        item.copy(
+            id = "",
+            category = decision.category,
+            text = text,
+            status = status,
+            quote = if (status == Status.MISSING) "" else quote,
+            byUser = false,
+            decision = decision,
+        )
+    }
+    val covered = cleaned.mapTo(mutableSetOf()) { it.decision }
+    val complete = cleaned + Decision.entries.filterNot { it in covered }.map { decision ->
+        Item(
+            category = decision.category,
+            text = decision.missingText,
+            status = Status.MISSING,
+            decision = decision,
+        )
+    }
+    val items = complete.mapIndexed { n, item -> item.copy(id = "i${n + 1}") }
+    val questions = Decision.entries.mapNotNull { decision ->
+        if (items.none { it.decision == decision && it.status != Status.CONFIRMED }) return@mapNotNull null
+        val question = review.questions.firstOrNull {
+            it.text.isNotBlank() && when {
+                modern.containsMatchIn(normalise(it.text)) -> Decision.FEATURES == decision
+                deadlineVague.containsMatchIn(normalise(it.text)) -> Decision.DEADLINE == decision
+                else -> it.decision == decision
+            }
+        }?.text?.trim()
+        val fallback = if (decision == Decision.FEATURES && modern.containsMatchIn(normalise(request))) {
+            "What do you mean by modern, and which features should the website include?"
+        } else {
+            decision.fallbackQuestion
+        }
+        DecisionQuestion(decision, question ?: fallback)
+    }
+    return review.copy(items = items, questions = questions)
+}
 
 /** Asks once more if any quote fails, then downgrades whatever still fails. */
 inline fun verify(request: String, ask: () -> Review): Review {
@@ -49,6 +97,11 @@ fun buildBrief(items: List<Item>) = "Project brief\n\n" + Category.entries.joinT
     val open = all.isEmpty() || all.any { it.status != Status.CONFIRMED }
     c.title + "\n" + (lines + if (open) listOf("- $TBC") else emptyList()).joinToString("\n")
 }
+
+fun itemSummary(items: List<Item>) =
+    "${items.count { it.status == Status.CONFIRMED }} confirmed, " +
+        "${items.count { it.status == Status.UNCLEAR }} unclear, " +
+        "${items.count { it.status == Status.MISSING }} missing"
 
 fun checklist(items: List<Item>): List<String> {
     val all = items.filter { it.category == Category.DELIVERABLE && it.text.isNotBlank() }

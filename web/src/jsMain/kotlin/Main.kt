@@ -47,6 +47,7 @@ private fun change(id: String, edit: (Item) -> Item) {
 }
 
 private fun drawItems() {
+    el("summary").textContent = itemSummary(items)
     el("items").apply {
         innerHTML = ""
         render {
@@ -133,7 +134,7 @@ private fun analyse() {
                 if (response.ok == true) {
                     val review = Json.decodeFromString<Review>(body)
                     items.clear(); items.addAll(review.items)
-                    questions.clear(); questions.addAll(review.questions)
+                    questions.clear(); questions.addAll(review.questions.map { it.text })
                     briefEdited = false
                     el("original").textContent = text
                     el("result").hidden = false
