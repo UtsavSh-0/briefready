@@ -8,9 +8,11 @@ import kotlinx.serialization.Serializable
     val category: Category,
     val missingText: String,
     val fallbackQuestion: String,
+    val requiredForCoverage: Boolean = true,
 ) {
-    PAGES(Category.DELIVERABLE, "Pages", "Which pages are required?"),
-    FEATURES(Category.FEATURE, "Features", "Which features and design details are required?"),
+    PAGES(Category.DELIVERABLE, "Number of pages", "How many pages are required?"),
+    FEATURES(Category.FEATURE, "Required features and functionality", "Which features and functionality are required?"),
+    STYLE(Category.FEATURE, "Visual style", "What do you mean by modern?", requiredForCoverage = false),
     DEADLINE(Category.DATE, "Deadline", "What is the target deadline?"),
     CONTENT(Category.CONTENT, "Content and assets", "Who will provide the text, images, and other content?"),
     DEFINITION_OF_DONE(Category.DONE, "Acceptance criteria", "What must be true for the work to be considered complete?"),

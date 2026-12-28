@@ -1,10 +1,10 @@
 const val TBC = "To be confirmed"
 private val marks = "\"“”„«»‘’‚`´"
 private val vague = Regex("\\b(modern|simple|quickly|quick|asap|soon|nice|clean|easy|fast|professional|user[- ]friendly|as soon as possible)\\b")
-private val deadlineVague = Regex("\\b(quickly|quick|asap|soon|as soon as possible)\\b")
+private val deadlineVague = Regex("\\b(quickly|quick|asap|soon|as soon as possible)\\b", RegexOption.IGNORE_CASE)
 private val standaloneDeadlineVague = Regex("^(quickly|quick|asap|soon|as soon as possible)[.!?]*$")
-private val modern = Regex("\\bmodern\\b")
-private val standaloneModern = Regex("^modern[.!?]*$")
+private val modern = Regex("\\bmodern\\b", RegexOption.IGNORE_CASE)
+private val pageCount = Regex("\\b(?:\\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)\\s*[- ]?\\s*pages?\\b")
 
 fun normalise(s: String) = s.lowercase().map { if (it in marks) '\'' else it }.joinToString("")
     .replace(Regex("\\s+"), " ").trim()
@@ -30,13 +30,14 @@ fun clean(request: String, review: Review): Review {
     val cleaned = review.items.map { item ->
         val quote = bare(item.quote)
         val decision = when {
+            modern.containsMatchIn(normalise(quote)) -> Decision.STYLE
             standaloneDeadlineVague.matches(normalise(quote)) -> Decision.DEADLINE
-            standaloneModern.matches(normalise(quote)) -> Decision.FEATURES
             else -> item.decision
         }
         val status = when {
-            item.status == Status.MISSING || !quoteExists(quote, request) -> Status.MISSING
+            !quoteExists(quote, request) -> Status.MISSING
             item.status == Status.UNCLEAR || vague.containsMatchIn(normalise(quote)) -> Status.UNCLEAR
+            item.status == Status.MISSING -> Status.MISSING
             else -> Status.CONFIRMED
         }
         val text = when (status) {
@@ -54,8 +55,60 @@ fun clean(request: String, review: Review): Review {
             decision = decision,
         )
     }
-    val covered = cleaned.mapTo(mutableSetOf()) { it.decision }
-    val complete = cleaned + Decision.entries.filterNot { it in covered }.map { decision ->
+    val complete = cleaned.toMutableList()
+    val hasPageCount = complete.any {
+        it.decision == Decision.PAGES &&
+            it.status == Status.CONFIRMED &&
+            pageCount.containsMatchIn(normalise(it.quote))
+    }
+    if (!hasPageCount) {
+        val existingMissingPages = complete.indexOfFirst {
+            it.decision == Decision.PAGES && it.status == Status.MISSING
+        }
+        if (existingMissingPages >= 0) {
+            complete[existingMissingPages] = complete[existingMissingPages].copy(text = Decision.PAGES.missingText)
+        } else {
+            complete.add(
+                Item(
+                    category = Decision.PAGES.category,
+                    text = Decision.PAGES.missingText,
+                    status = Status.MISSING,
+                    decision = Decision.PAGES,
+                )
+            )
+        }
+    }
+    val modernPhrase = modern.find(request)?.value
+    if (modernPhrase != null && complete.none {
+            it.decision == Decision.STYLE && modern.containsMatchIn(normalise(it.quote))
+        }) {
+        complete.add(
+            Item(
+                category = Decision.STYLE.category,
+                text = modernPhrase,
+                status = Status.UNCLEAR,
+                quote = modernPhrase,
+                decision = Decision.STYLE,
+            )
+        )
+    }
+    val deadlinePhrase = deadlineVague.find(request)?.value
+    if (deadlinePhrase != null && complete.none {
+            it.decision == Decision.DEADLINE && quoteExists(deadlinePhrase, it.quote)
+        }) {
+        complete.add(
+            Item(
+                category = Decision.DEADLINE.category,
+                text = deadlinePhrase,
+                status = Status.UNCLEAR,
+                quote = deadlinePhrase,
+                decision = Decision.DEADLINE,
+            )
+        )
+    }
+    val covered = complete.mapTo(mutableSetOf()) { it.decision }
+    val required = Decision.entries.filter { it.requiredForCoverage }
+    complete += required.filterNot { it in covered }.map { decision ->
         Item(
             category = decision.category,
             text = decision.missingText,
@@ -68,18 +121,13 @@ fun clean(request: String, review: Review): Review {
         if (items.none { it.decision == decision && it.status != Status.CONFIRMED }) return@mapNotNull null
         val question = review.questions.firstOrNull {
             it.text.isNotBlank() && when {
-                modern.containsMatchIn(normalise(it.text)) -> Decision.FEATURES == decision
+                modern.containsMatchIn(normalise(it.text)) -> Decision.STYLE == decision
                 deadlineVague.containsMatchIn(normalise(it.text)) -> Decision.DEADLINE == decision
                 else -> it.decision == decision
             }
         }?.text?.trim()
-        val fallback = if (decision == Decision.FEATURES && modern.containsMatchIn(normalise(request))) {
-            "What do you mean by modern, and which features should the website include?"
-        } else {
-            decision.fallbackQuestion
-        }
-        DecisionQuestion(decision, question ?: fallback)
-    }
+        DecisionQuestion(decision, question ?: decision.fallbackQuestion)
+    }.take(7)
     return review.copy(items = items, questions = questions)
 }
 

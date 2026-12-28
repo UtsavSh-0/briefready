@@ -75,12 +75,18 @@ class LogicTest {
         assertEquals(listOf("website"), checklist(listOf(yes("website"))))
         assertEquals(listOf("website", TBC), checklist(listOf(yes("website"), item("app", Status.MISSING))))
     }
+    @Test fun explicitPageCountDoesNotCreateAnotherMissingPageCount() {
+        val r = run("Build a 5-page website.", item("5-page", Status.CONFIRMED))
+        assertEquals(1, r.items.count { it.decision == Decision.PAGES })
+        assertEquals(Status.CONFIRMED, r.items.single { it.decision == Decision.PAGES }.status)
+    }
     @Test fun modernAndQuicklyStayUnresolvedAndAllDecisionsGetQuestions() {
         val request = "Build a modern website quickly."
         val r = verify(request) {
             Review(
                 true,
                 listOf(
+                    yes("website"),
                     Item(category = Category.FEATURE, text = "modern", status = Status.CONFIRMED,
                         quote = "modern", decision = Decision.FEATURES),
                     Item(category = Category.FEATURE, text = "quickly", status = Status.CONFIRMED,
@@ -93,10 +99,25 @@ class LogicTest {
             )
         }
 
-        assertEquals(Decision.entries.toList(), r.questions.map { it.decision })
-        assertEquals("What do you mean by modern?", r.questions[1].text)
-        assertEquals("When should the website be ready?", r.questions[2].text)
-        assertEquals(Status.UNCLEAR, r.items.single { it.decision == Decision.FEATURES }.status)
+        assertEquals(
+            listOf(
+                Decision.PAGES, Decision.FEATURES, Decision.STYLE, Decision.DEADLINE,
+                Decision.CONTENT, Decision.DEFINITION_OF_DONE, Decision.RESPONSIBILITIES,
+            ),
+            r.questions.map { it.decision },
+        )
+        assertEquals(7, r.questions.size)
+        assertEquals("How many pages are required?", r.questions[0].text)
+        assertEquals("Which features and functionality are required?", r.questions[1].text)
+        assertEquals("What do you mean by modern?", r.questions[2].text)
+        assertEquals("When should the website be ready?", r.questions[3].text)
+        assertEquals(Status.MISSING, r.items.single { it.decision == Decision.FEATURES }.status)
+        assertEquals("Required features and functionality", r.items.single { it.decision == Decision.FEATURES }.text)
+        assertTrue(r.items.any { it.decision == Decision.PAGES && it.status == Status.CONFIRMED && it.text == "website" })
+        val pageCountItem = r.items.single { it.decision == Decision.PAGES && it.status == Status.MISSING }
+        assertEquals(Category.DELIVERABLE, pageCountItem.category)
+        assertEquals("Number of pages", pageCountItem.text)
+        assertEquals(Status.UNCLEAR, r.items.single { it.decision == Decision.STYLE }.status)
         val deadline = r.items.single { it.decision == Decision.DEADLINE }
         assertEquals(Category.DATE, deadline.category)
         assertEquals(Status.UNCLEAR, deadline.status)
@@ -105,9 +126,9 @@ class LogicTest {
             assertTrue(r.items.any { it.decision == decision && it.category == decision.category })
         }
         val missing = r.items.filter { it.status == Status.MISSING }
-        assertEquals(5, missing.size)
+        assertEquals(6, missing.size)
         assertTrue(missing.all { it.quote.isEmpty() })
-        assertEquals("0 confirmed, 2 unclear, 5 missing", itemSummary(r.items))
+        assertEquals("1 confirmed, 2 unclear, 6 missing", itemSummary(r.items))
         val brief = buildBrief(r.items)
         Category.entries.forEach { category ->
             val section = brief.substringAfter("${category.title}\n").substringBefore("\n\n")

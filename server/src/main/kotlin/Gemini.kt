@@ -19,15 +19,17 @@ CONFIRMED: explicitly stated. UNCLEAR: vague words (modern, simple, quickly, ASA
 contradict each other (list each side). MISSING: an important decision the request does not settle; quote "".
 Never infer or add details. quote is copied exactly from the request and keeps words like "no" or "not".
 Each item must have exactly one decision tag:
-PAGES, FEATURES, DEADLINE, CONTENT, DEFINITION_OF_DONE, RESPONSIBILITIES, or BUDGET.
+PAGES, FEATURES, STYLE, DEADLINE, CONTENT, DEFINITION_OF_DONE, RESPONSIBILITIES, or BUDGET.
+PAGES means the number of pages, not merely that a website or page exists. Mark it confirmed only
+when the request specifies a page count.
 Use DEADLINE for vague timing such as "quickly"; it is UNCLEAR, not confirmed.
-Use FEATURES for vague design language such as "modern"; it is UNCLEAR, not confirmed.
+Use STYLE for vague design language such as "modern"; it is UNCLEAR and does not cover FEATURES.
 Category mapping: PAGES=DELIVERABLE, FEATURES=FEATURE, DEADLINE=DATE, CONTENT=CONTENT,
-DEFINITION_OF_DONE=DONE, RESPONSIBILITIES=RESPONSIBILITY, BUDGET=CONSTRAINT.
+STYLE=FEATURE, DEFINITION_OF_DONE=DONE, RESPONSIBILITIES=RESPONSIBILITY, BUDGET=CONSTRAINT.
 For CONFIRMED, text equals quote. Split a vague phrase from the clear thing next to it.
 Return questions as objects with decision and text. Ask one question for every UNCLEAR or MISSING
-decision, at most 7, ordered PAGES, FEATURES, DEADLINE, CONTENT, DEFINITION_OF_DONE,
-RESPONSIBILITIES, BUDGET. If "modern" is unclear, include its clarification in the FEATURES question.
+decision, at most 7, ordered PAGES, FEATURES, STYLE, DEADLINE, CONTENT, DEFINITION_OF_DONE,
+RESPONSIBILITIES, BUDGET. STYLE is optional; ask its separate question when "modern" is unclear.
 """.trim()
 
 private fun str(vararg values: String) = buildJsonObject {
