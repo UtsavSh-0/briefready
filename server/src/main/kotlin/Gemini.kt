@@ -4,7 +4,9 @@ import io.ktor.client.plugins.*
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
 import io.ktor.http.*
+import kotlinx.coroutines.delay
 import kotlinx.serialization.json.*
+import org.slf4j.LoggerFactory
 
 class Failure(val status: Int, message: String) : Exception(message)
 
@@ -43,6 +45,8 @@ private val schema = obj(
 
 class Gemini(private val key: String, private val model: String) {
     private val json = Json { ignoreUnknownKeys = true }
+    private val endpoint = "https://generativelanguage.googleapis.com/v1beta/interactions"
+    private val logger = LoggerFactory.getLogger(Gemini::class.java)
     private val client = HttpClient(CIO) {
         engine { requestTimeout = 0 } // HttpTimeout below is the only limit
         install(HttpTimeout) { requestTimeoutMillis = 45_000 }
@@ -58,28 +62,51 @@ class Gemini(private val key: String, private val model: String) {
                 put("type", "text"); put("mime_type", "application/json"); put("schema", schema)
             }
         }
-        val response = client.post("https://generativelanguage.googleapis.com/v1beta/interactions") {
-            header("x-goog-api-key", key)
-            contentType(ContentType.Application.Json)
-            setBody(body.toString())
-        }
-        when (response.status.value) {
-            in 200..299 -> {}
-            429 -> throw Failure(429, "The AI service is at its rate limit. Wait a minute and try again.")
-            else -> throw Failure(502, "The AI service returned error ${response.status.value}. The site owner should check the key and model.")
-        }
-        return try {
-            val steps = json.parseToJsonElement(response.bodyAsText()).jsonObject.getValue("steps").jsonArray
-            val text = steps.map { it.jsonObject }
-                .filter { it["type"]?.jsonPrimitive?.content == "model_output" }
-                .flatMap { it.getValue("content").jsonArray }
-                .mapNotNull { it.jsonObject["text"]?.jsonPrimitive?.content }
-                .joinToString("")
-            json.decodeFromString<Review>(text)
-        } catch (e: IllegalArgumentException) { // includes SerializationException
-            throw Failure(502, "The AI reply was not valid. Try again.")
-        } catch (e: NoSuchElementException) {
-            throw Failure(502, "The AI reply was not valid. Try again.")
+        var attempt = 0
+        while (true) {
+            attempt++
+            logger.info(
+                "Gemini request model={} url={} apiKeyLength={} attempt={}/3",
+                model, endpoint, key.length, attempt,
+            )
+            val response = client.post(endpoint) {
+                header("x-goog-api-key", key)
+                contentType(ContentType.Application.Json)
+                setBody(body.toString())
+            }
+            val status = response.status.value
+            if (status == 503 && attempt < 3) {
+                logger.warn(
+                    "Gemini request body={} ; Google returned HTTP {} response={}",
+                    body, status, response.bodyAsText(),
+                )
+                delay(1_000L * attempt)
+                continue
+            }
+            if (status !in 200..299) {
+                logger.error(
+                    "Gemini request body={} ; Google returned HTTP {} response={}",
+                    body, status, response.bodyAsText(),
+                )
+                when (status) {
+                    429 -> throw Failure(429, "The AI service is at its rate limit. Wait a minute and try again.")
+                    503 -> throw Failure(503, "The AI service is busy. Please try again.")
+                    else -> throw Failure(502, "The AI service returned error $status. The site owner should check the key and model.")
+                }
+            }
+            return try {
+                val steps = json.parseToJsonElement(response.bodyAsText()).jsonObject.getValue("steps").jsonArray
+                val text = steps.map { it.jsonObject }
+                    .filter { it["type"]?.jsonPrimitive?.content == "model_output" }
+                    .flatMap { it.getValue("content").jsonArray }
+                    .mapNotNull { it.jsonObject["text"]?.jsonPrimitive?.content }
+                    .joinToString("")
+                json.decodeFromString<Review>(text)
+            } catch (e: IllegalArgumentException) { // includes SerializationException
+                throw Failure(502, "The AI reply was not valid. Try again.")
+            } catch (e: NoSuchElementException) {
+                throw Failure(502, "The AI reply was not valid. Try again.")
+            }
         }
     }
 }

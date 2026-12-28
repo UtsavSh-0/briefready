@@ -28,6 +28,11 @@ Docker: `docker build -t briefready . && docker run -p 8080:8080 --env-file .env
 3. Add environment variables `GEMINI_API_KEY` and `GEMINI_MODEL`.
 4. Deploy and share the public link.
 
+Render reads these values from the service's Environment settings; `.env` and `.env.example`
+are not loaded automatically there. On Gemini errors, the server logs the model, endpoint,
+API key length (never the key), full request body, and Google's response body. The request body
+can contain client text, so treat server logs as sensitive.
+
 Run one instance: rate limits (5 per minute per visitor, 30 in total) are held in memory.
 There is no login, so anyone with the link uses your Gemini quota.
 
