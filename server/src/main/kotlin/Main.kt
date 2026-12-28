@@ -32,7 +32,7 @@ fun main() {
                     // Last X-Forwarded-For entry is the one added by the hosting proxy.
                     val ip = call.request.headers["X-Forwarded-For"]?.substringAfterLast(',')?.trim()
                         ?: call.request.local.remoteAddress
-                    if (!limiter.allow(ip)) throw Failure(429, "Too many requests. Wait a minute and try again.")
+                    if (!synchronized(limiter) { limiter.allow(ip) }) throw Failure(429, "Too many requests. Wait a minute and try again.")
                     val ai = gemini ?: throw Failure(503, "The server has no GEMINI_API_KEY or GEMINI_MODEL set.")
                     val review = verify(text) { ai.review(text) }
                     if (!review.isProject) throw Failure(422, "This does not look like a project request. Describe the work the client wants.")
