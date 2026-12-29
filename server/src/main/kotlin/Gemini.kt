@@ -24,6 +24,9 @@ PAGES means the number of pages, not merely that a website or page exists. Mark 
 when the request specifies a page count.
 Use DEADLINE for vague timing such as "quickly"; it is UNCLEAR, not confirmed.
 Use STYLE for vague design language such as "modern"; it is UNCLEAR and does not cover FEATURES.
+Use RESPONSIBILITIES for statements that settle who provides or does work, such as "We will provide
+all photos and text" or "Our team will build the forms". Mark such statements CONFIRMED and copy
+the responsibility statement into text and quote.
 Category mapping: PAGES=DELIVERABLE, FEATURES=FEATURE, DEADLINE=DATE, CONTENT=CONTENT,
 STYLE=FEATURE, DEFINITION_OF_DONE=DONE, RESPONSIBILITIES=RESPONSIBILITY, BUDGET=CONSTRAINT.
 For CONFIRMED, text equals quote. Split a vague phrase from the clear thing next to it.

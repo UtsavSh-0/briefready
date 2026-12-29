@@ -46,6 +46,15 @@ private fun change(id: String, edit: (Item) -> Item) {
     if (i >= 0) items[i] = edit(items[i])
 }
 
+private fun reconcilePlaceholders(category: Category? = null) {
+    val reconciled = reconcileMissingPlaceholders(items)
+    val withPlaceholder = if (category == null) reconciled else ensureMissingPlaceholder(reconciled, category)
+    items.clear()
+    items.addAll(withPlaceholder.mapIndexed { n, item ->
+        item.copy(id = if (item.id.isBlank()) "u${++nextId}" else item.id)
+    })
+}
+
 private fun drawItems() {
     el("summary").textContent = itemSummary(items)
     el("items").apply {
@@ -60,7 +69,14 @@ private fun drawItems() {
                             attributes["aria-label"] = "Item text"
                             onChangeFunction = { e ->
                                 val v = (e.target as HTMLInputElement).value
-                                change(item.id) { it.copy(text = v, byUser = true) }
+                                change(item.id) {
+                                    if (hasMeaningfulText(v) && v.trim() != it.decision.missingText) {
+                                        it.copy(text = v, status = Status.CONFIRMED, byUser = true)
+                                    } else {
+                                        it.copy(text = "", status = Status.MISSING, byUser = true)
+                                    }
+                                }
+                                reconcilePlaceholders(item.category)
                                 drawItems(); outputs()
                             }
                         }
@@ -76,6 +92,7 @@ private fun drawItems() {
                                 onChangeFunction = { e ->
                                     val s = Status.valueOf((e.target as HTMLSelectElement).value)
                                     change(item.id) { it.copy(status = s, byUser = true) }
+                                    reconcilePlaceholders(item.category)
                                     drawItems(); outputs()
                                 }
                             }
@@ -83,7 +100,11 @@ private fun drawItems() {
                             if (item.quote.isNotEmpty()) q { +item.quote }
                             button {
                                 +"Delete"
-                                onClickFunction = { items.removeAll { it.id == item.id }; drawItems(); outputs() }
+                                onClickFunction = {
+                                    items.removeAll { it.id == item.id }
+                                    reconcilePlaceholders(item.category)
+                                    drawItems(); outputs()
+                                }
                             }
                         }
                     }
@@ -91,7 +112,9 @@ private fun drawItems() {
                 button {
                     +"Add to ${c.title.lowercase()}"
                     onClickFunction = {
-                        items.add(Item("u${++nextId}", c, "", Status.CONFIRMED, byUser = true))
+                        val decision = Decision.forCategory(c)
+                        items.add(Item("u${++nextId}", c, decision.missingText, Status.MISSING, byUser = true, decision = decision))
+                        reconcilePlaceholders(c)
                         drawItems(); outputs()
                     }
                 }

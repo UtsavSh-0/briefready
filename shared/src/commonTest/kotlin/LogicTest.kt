@@ -135,6 +135,56 @@ class LogicTest {
             assertTrue("- $TBC" in section)
         }
     }
+    @Test fun newMissingItemUsesCategoryPlaceholder() {
+        var reconciled = emptyList<Item>()
+        Category.entries.forEach { reconciled = ensureMissingPlaceholder(reconciled, it) }
+        assertTrue(reconciled.all { it.status == Status.MISSING })
+        assertTrue(reconciled.all { it.text == it.decision.missingText })
+        assertEquals(Category.entries.toSet(), reconciled.map { it.category }.toSet())
+    }
+    @Test fun emptyAndPunctuationOnlyConfirmedItemsNeverCount() {
+        val items = listOf(
+            item("", Status.CONFIRMED),
+            item("   ... -- !!", Status.CONFIRMED, category = Category.FEATURE),
+        )
+        assertEquals("0 confirmed, 0 unclear, 0 missing", itemSummary(items))
+        val brief = buildBrief(items)
+        assertFalse(brief.contains("---"))
+        assertFalse(brief.contains("!!"))
+        assertEquals(listOf(TBC), checklist(items))
+    }
+    @Test fun confirmingTextRemovesPlaceholderAndEmptyRestoresIt() {
+        val placeholder = item(
+            Decision.RESPONSIBILITIES.missingText,
+            Status.MISSING,
+            category = Category.RESPONSIBILITY,
+            decision = Decision.RESPONSIBILITIES,
+        )
+        val confirmed = item(
+            "We will provide the photos",
+            Status.CONFIRMED,
+            category = Category.RESPONSIBILITY,
+            decision = Decision.RESPONSIBILITIES,
+            byUser = true,
+        )
+        val reconciled = reconcileMissingPlaceholders(listOf(placeholder, confirmed))
+        assertFalse(reconciled.any { isGenericMissingItem(it) && it.category == Category.RESPONSIBILITY })
+        val restored = ensureMissingPlaceholder(
+            reconcileMissingPlaceholders(reconciled.filter { it.id != confirmed.id }),
+            Category.RESPONSIBILITY,
+        )
+        assertTrue(restored.any { isGenericMissingItem(it) && it.category == Category.RESPONSIBILITY })
+    }
+    @Test fun responsibilityStatementSettlesResponsibilities() {
+        val r = run(
+            "We will provide all photos and text.",
+            yes("photos and text", decision = Decision.CONTENT),
+        )
+        val responsibility = r.items.single { it.decision == Decision.RESPONSIBILITIES }
+        assertEquals(Status.CONFIRMED, responsibility.status)
+        assertEquals("We will provide all photos and text", responsibility.text)
+        assertEquals("We will provide all photos and text", responsibility.quote)
+    }
     @Test fun rateLimit() {
         var t = 0L
         val l = RateLimiter(perClient = 2, total = 3) { t }
