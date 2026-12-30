@@ -1,5 +1,2 @@
-.gradle/
-build/
+node_modules/
 .env
-kotlin-js-store/
-*.jar

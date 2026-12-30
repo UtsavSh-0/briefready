@@ -1,0 +1,23 @@
+{
+  "version": "9",
+  "items": {
+    "737e06229a4d198b182db53199c89838": {
+      "src": "C:\\Users\\UTSAV SHRMA\\.gradle\\caches\\modules-2\\files-2.1\\org.jetbrains.kotlinx\\kotlinx-serialization-json-js\\1.9.0\\4bc2ef1537f4d1bebde0c343527f1d7cb266a60e\\kotlinx-serialization-json-js-1.9.0.klib"
+    },
+    "1a1cab7ec26e9c7c006a64c63541551b": {
+      "src": "C:\\Users\\UTSAV SHRMA\\.gradle\\caches\\modules-2\\files-2.1\\org.jetbrains.kotlinx\\kotlinx-serialization-core-js\\1.9.0\\75ee91f695c83bc3d0caa973d50088dccae2f380\\kotlinx-serialization-core-js-1.9.0.klib"
+    },
+    "58cbd3e0fef691972d32447181ce7d1b": {
+      "src": "C:\\Users\\UTSAV SHRMA\\.gradle\\caches\\modules-2\\files-2.1\\org.jetbrains.kotlin\\kotlin-dom-api-compat\\2.2.20\\d5fcf173c169e1998e9e1a9634fd0b7efba09ee9\\kotlin-dom-api-compat-2.2.20.klib"
+    },
+    "e17b5800a2eb7a0da73729eee8ebb900": {
+      "src": "C:\\Users\\UTSAV SHRMA\\.gradle\\caches\\modules-2\\files-2.1\\org.jetbrains.kotlin\\kotlin-stdlib-js\\2.2.20\\8b0c9d5ad84cb9ac543a8b0f9c397caeac6d2aea\\kotlin-stdlib-js-2.2.20.klib"
+    },
+    "415eace8956c7dd3b7ec3963e77bd451": {
+      "src": "C:\\Users\\UTSAV SHRMA\\.gradle\\caches\\modules-2\\files-2.1\\org.jetbrains.kotlin\\kotlin-test-js\\2.2.20\\aeb11ca48ea4c71d1b9b7c3eaea0ad7a97fe2cd7\\kotlin-test-js-2.2.20.klib"
+    },
+    "71abb67d7d96914c6ee310b22a254c4f": {
+      "src": "C:\\Users\\UTSAV SHRMA\\.gradle\\caches\\modules-2\\files-2.1\\org.jetbrains.kotlinx\\kotlinx-html-js\\0.12.0\\9add041b254a69d9c2e4681e0e2991f22dc02b8b\\kotlinx-html-js-0.12.0.klib"
+    }
+  }
+}

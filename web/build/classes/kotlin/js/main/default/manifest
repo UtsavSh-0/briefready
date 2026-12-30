@@ -1,0 +1,12 @@
+abi_version=2.2.0
+builtins_platform=JS
+compiler_version=2.2.20
+depends=kotlin briefready\:shared org.jetbrains.kotlinx\:kotlinx-html org.jetbrains.kotlinx\:kotlinx-serialization-json org.jetbrains.kotlinx\:kotlinx-serialization-core org.jetbrains.kotlin\:kotlin-dom-api-compat
+ir_signature_versions=1,2
+jsOutputName=briefready-web
+language_features=+AllowAnyAsAnActualTypeForExpectInterface +JsAllowValueClassesInExternals +MultiPlatformProjects
+metadata_version=1.4.1
+serializedIrFileFingerprints=3d58s6mz20a4t.16gp2y2bw9lqa
+serializedKlibFingerprint=ng84c16wk1ch.3evhdx0ojme7s
+unique_name=briefready\:web
+wasm_targets=wasm-js

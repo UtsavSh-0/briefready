@@ -1,0 +1,10 @@
+{
+  "name": "briefready-shared",
+  "version": "0.0.0-unspecified",
+  "main": "kotlin/briefready-shared.js",
+  "devDependencies": {},
+  "dependencies": {},
+  "peerDependencies": {},
+  "optionalDependencies": {},
+  "bundledDependencies": []
+}

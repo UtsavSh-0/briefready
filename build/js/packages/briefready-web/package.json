@@ -1,0 +1,16 @@
+{
+  "name": "briefready-web",
+  "version": "0.0.0-unspecified",
+  "main": "kotlin/briefready-web.js",
+  "devDependencies": {
+    "webpack": "5.100.2",
+    "webpack-cli": "6.0.1",
+    "kotlin-web-helpers": "2.1.0",
+    "source-map-loader": "5.0.0",
+    "webpack-dev-server": "5.2.2"
+  },
+  "dependencies": {},
+  "peerDependencies": {},
+  "optionalDependencies": {},
+  "bundledDependencies": []
+}

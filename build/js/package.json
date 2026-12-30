@@ -1,0 +1,17 @@
+{
+  "name": "briefready",
+  "version": "unspecified",
+  "private": true,
+  "workspaces": [
+    "packages\\briefready-shared",
+    "packages\\briefready-shared-test",
+    "packages\\briefready-web",
+    "packages\\briefready-web-test"
+  ],
+  "devDependencies": {},
+  "dependencies": {},
+  "peerDependencies": {},
+  "optionalDependencies": {},
+  "bundledDependencies": [],
+  "resolutions": {}
+}

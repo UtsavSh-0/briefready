@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BriefReady: turn a client request into a project brief</title>
+  <meta name="description" content="Paste a client request and get an editable project brief, a checklist and the questions to ask.">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="top wrap">
+    <div class="brand">
+      <h1>BriefReady</h1>
+      <p>Paste what the client sent. See what’s settled, what’s not, and what to ask.</p>
+    </div>
+    <button type="button" id="open-history" class="btn">History</button>
+  </header>
+
+  <main class="wrap">
+    <noscript><p class="notice">BriefReady needs JavaScript.</p></noscript>
+
+    <form id="intake" class="sheet card">
+      <label for="request" class="label-lg">Client request</label>
+      <textarea id="request" maxlength="5000" rows="9" spellcheck="true"
+        placeholder="Hi, we need a new website for our bakery…" aria-describedby="counter privacy"></textarea>
+      <div class="row between">
+        <div class="row" role="group" aria-label="Examples">
+          <span class="muted">Try an example:</span>
+          <button type="button" class="chip" data-example="0">Bakery website</button>
+          <button type="button" class="chip" data-example="1">Booking app</button>
+          <button type="button" class="chip" data-example="2">Event campaign</button>
+        </div>
+        <span id="counter" class="muted">0 / 5000</span>
+      </div>
+      <div class="row between">
+        <p id="privacy" class="muted small">Your text goes to Groq through this site’s server. Leave out passwords and private data.</p>
+        <div class="row">
+          <button type="button" id="cancel" class="btn" hidden>Cancel</button>
+          <button type="submit" id="submit" class="btn primary">Build brief</button>
+        </div>
+      </div>
+    </form>
+
+    <section id="progress" class="progress" aria-label="Progress" hidden>
+      <div class="row between">
+        <p id="phase" class="phase">Ready</p>
+        <p class="muted"><span id="elapsed">0.0 s</span> · <span id="percent">0%</span></p>
+      </div>
+      <div id="bar" class="bar" role="progressbar" aria-label="Brief progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
+      <ol>
+        <li data-step="reading"><b>Reading request</b><span></span></li>
+        <li data-step="extracting"><b>AI extracting</b><span></span></li>
+        <li data-step="checking"><b>Checking quotes</b><span></span></li>
+        <li data-step="gaps"><b>Finding gaps</b><span></span></li>
+        <li data-step="building"><b>Building brief</b><span></span></li>
+      </ol>
+      <div id="skeleton" class="skeleton" aria-hidden="true" hidden>
+        <div><i></i><i></i><i></i><i></i></div>
+        <div><i></i><i></i><i></i></div>
+        <div><i></i><i></i><i></i></div>
+      </div>
+      <p id="live" class="sr-only" role="status"></p>
+    </section>
+
+    <div id="error" class="error" role="alert" hidden>
+      <p id="error-text"></p>
+      <button type="button" id="retry" class="btn">Try again</button>
+    </div>
+    <p id="notice" class="notice" role="status" hidden></p>
+
+    <section id="recent" class="sheet card" aria-labelledby="recent-title" hidden>
+      <div class="row between">
+        <h2 id="recent-title">Recent briefs</h2>
+        <button type="button" class="link" id="see-all">See all history</button>
+      </div>
+      <ul id="recent-list" class="plain"></ul>
+      <p class="muted small">History stays in this browser.</p>
+    </section>
+
+    <div id="report" hidden>
+      <section id="review-card" class="sheet card" aria-labelledby="report-title">
+      <div class="report-head">
+        <h2 id="report-title" tabindex="-1">Review</h2>
+        <p id="counts" class="row"></p>
+      </div>
+      <div class="review">
+        <aside class="original" aria-labelledby="original-title">
+          <h3 id="original-title">Original request</h3>
+          <div id="original" class="client-text"></div>
+          <p class="muted small"><mark class="key">Highlighted</mark> text is quoted below. <span class="vague-key">Wavy</span> words are vague.</p>
+        </aside>
+        <div id="items"></div>
+      </div>
+      </section>
+
+      <section class="sheet card" aria-labelledby="checklist-title">
+        <h3 id="checklist-title">Checklist</h3>
+        <ul id="checklist" class="plain"></ul>
+        <button type="button" id="add-check" class="btn">Add checklist item</button>
+        <h3>Open points</h3>
+        <ul id="open-points"></ul>
+      </section>
+
+      <section class="sheet card" aria-labelledby="questions-title">
+        <div class="row between">
+          <h3 id="questions-title">Questions for the client</h3>
+          <button type="button" id="copy-questions" class="btn">Copy questions</button>
+        </div>
+        <p class="muted small">Most important first, up to 7.</p>
+        <p id="questions-edited" class="edited" hidden>You edited these, so they no longer update from the items. <button type="button" class="link" id="reset-questions">Rebuild from items</button></p>
+        <ol id="questions"></ol>
+        <button type="button" id="add-question" class="btn">Add question</button>
+      </section>
+
+      <section class="sheet card" aria-labelledby="brief-title">
+        <div class="row between">
+          <h3 id="brief-title">Project brief</h3>
+          <button type="button" id="copy-brief" class="btn primary">Copy brief</button>
+        </div>
+        <p id="brief-edited" class="edited" hidden>You edited the brief, so it no longer updates from the items. <button type="button" class="link" id="reset-brief">Rebuild from items</button></p>
+        <textarea id="brief" aria-labelledby="brief-title" rows="22"></textarea>
+      </section>
+    </div>
+  </main>
+
+  <dialog id="history" aria-labelledby="history-title">
+    <div class="row between">
+      <h2 id="history-title">History</h2>
+      <button type="button" class="btn" id="close-history">Close</button>
+    </div>
+    <p class="muted small">History stays in this browser. It isn’t saved on a server or shared with your other devices.</p>
+    <ul id="history-list" class="plain"></ul>
+    <button type="button" id="clear-history" class="btn danger">Clear all</button>
+  </dialog>
+</body>
+</html>

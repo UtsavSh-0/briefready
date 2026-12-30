@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="LogicTest" tests="16" skipped="0" failures="0" errors="0" timestamp="2026-12-29T13:49:39.061Z" hostname="LAPTOP-AQFVJKNB" time="0.135">
+  <properties/>
+  <testcase name="vagueRequest[jvm]" classname="LogicTest" time="0.082"/>
+  <testcase name="newMissingItemUsesCategoryPlaceholder[jvm]" classname="LogicTest" time="0.001"/>
+  <testcase name="checklistShowsUnresolved[jvm]" classname="LogicTest" time="0.0"/>
+  <testcase name="explicitPageCountDoesNotCreateAnotherMissingPageCount[jvm]" classname="LogicTest" time="0.0"/>
+  <testcase name="contradictionStaysUnclear[jvm]" classname="LogicTest" time="0.009"/>
+  <testcase name="nonProjectAndInjectionReturnNothing[jvm]" classname="LogicTest" time="0.0"/>
+  <testcase name="modernAndQuicklyStayUnresolvedAndAllDecisionsGetQuestions[jvm]" classname="LogicTest" time="0.019"/>
+  <testcase name="rateLimit[jvm]" classname="LogicTest" time="0.005"/>
+  <testcase name="detailedRequestKeepsOnlyQuotedWords[jvm]" classname="LogicTest" time="0.007"/>
+  <testcase name="responsibilityStatementSettlesResponsibilities[jvm]" classname="LogicTest" time="0.001"/>
+  <testcase name="briefUsesOnlyConfirmed[jvm]" classname="LogicTest" time="0.0"/>
+  <testcase name="retriesOnceThenMarksMissing[jvm]" classname="LogicTest" time="0.002"/>
+  <testcase name="quotesIgnoreCaseSpacesAndQuoteStyle[jvm]" classname="LogicTest" time="0.001"/>
+  <testcase name="noRetryWhenQuotesPass[jvm]" classname="LogicTest" time="0.001"/>
+  <testcase name="emptyAndPunctuationOnlyConfirmedItemsNeverCount[jvm]" classname="LogicTest" time="0.001"/>
+  <testcase name="confirmingTextRemovesPlaceholderAndEmptyRestoresIt[jvm]" classname="LogicTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

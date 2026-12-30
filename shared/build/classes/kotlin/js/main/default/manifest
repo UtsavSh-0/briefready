@@ -1,0 +1,12 @@
+abi_version=2.2.0
+builtins_platform=JS
+compiler_version=2.2.20
+depends=kotlin org.jetbrains.kotlinx\:kotlinx-serialization-json org.jetbrains.kotlinx\:kotlinx-serialization-core org.jetbrains.kotlin\:kotlin-dom-api-compat
+ir_signature_versions=1,2
+jsOutputName=briefready-shared
+language_features=+AllowAnyAsAnActualTypeForExpectInterface +JsAllowValueClassesInExternals +MultiPlatformProjects
+metadata_version=1.4.1
+serializedIrFileFingerprints=1oel7a60jpyci.3bvi9g3qrobrg kmlqjh7fa8mk.2mus544m4sb71 19wezjbd9mhpw.3d834uvj83ym1
+serializedKlibFingerprint=1oqdvzyjzbnw6.ofsqsu4lv85m
+unique_name=briefready\:shared
+wasm_targets=wasm-js
