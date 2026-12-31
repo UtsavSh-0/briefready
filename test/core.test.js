@@ -87,8 +87,8 @@ test('budget and pages are flagged when the request never mentions them', () => 
   for (const topic of ['Budget', 'Pages or screens', 'Acceptance criteria', 'Who approves the work']) {
     assert.equal(items.find((i) => i.topic === topic)?.status, 'missing', topic);
   }
-  // Only "I will send the photos" is settled; nothing else was stated.
-  assert.deepEqual(items.filter((i) => i.status === 'confirmed').map((i) => i.quote), ['I will send the photos']);
+  // Only the requested website and "I will send the photos" are settled.
+  assert.deepEqual(items.filter((i) => i.status === 'confirmed').map((i) => i.quote), ['website', 'I will send the photos']);
 });
 
 test('a budget the AI skipped is surfaced as unclear with an exact quote', () => {
@@ -117,8 +117,8 @@ test('questions are capped, prioritised and drop settled items', () => {
   const items = run(REQ, []);
   const questions = buildQuestions(items, REQ);
   assert.equal(questions.length, MAX_QUESTIONS);
-  assert.match(questions[0], /deliver/);
-  assert.match(questions[1], /budget/);
+  assert.match(questions[0], /budget/);
+  assert.ok(!questions.some((q) => /exactly should we deliver/.test(q)));
   const settled = items.map((i) => (i.topic === 'Budget'
     ? editItem(i, { detail: '$900', status: 'confirmed' }) : i));
   assert.ok(!buildQuestions(settled, REQ).some((q) => /budget/.test(q)));
@@ -219,10 +219,44 @@ test('event: unsettled entries are open points, not deliverables or tasks', () =
 
 test('every listed vague word forces Unclear, in the quote or in the text', () => {
   for (const word of ['fresh', 'fun', 'modern', 'simple', 'quickly', 'ASAP']) {
-    const request = `Make a ${word} poster. Make a flyer.`;
+    const request = `About the ${word} poster. About a flyer.`;
     const [byQuote] = run(request, [ai({ detail: 'Poster', quote: `${word} poster` })]).filter((i) => i.topic === 'T');
     const [byText] = run(request, [ai({ detail: `A ${word} flyer`, quote: 'a flyer' })]).filter((i) => i.topic === 'T');
     assert.equal(byQuote.status, 'unclear', word);
     assert.equal(byText.status, 'unclear', word);
+  }
+});
+
+test('a vague adjective on a requested deliverable leaves the deliverable Confirmed', () => {
+  const request = 'We want a simple booking app';
+  const answers = [
+    [],
+    [{ category: 'deliverables', topic: 'Booking app', detail: 'A simple booking app', quote: 'simple booking app', status: 'unclear' }],
+    [{ category: 'deliverables', topic: 'Simple app', detail: request, quote: request, status: 'confirmed' },
+      { category: 'constraints', topic: 'Style', detail: 'simple', quote: 'simple', status: 'unclear' }],
+  ];
+  for (const aiItems of answers) {
+    const items = findGaps(request, checkQuotes(request, aiItems));
+    const made = items.filter((i) => i.category === 'deliverables' && i.quote);
+    assert.deepEqual(made.map((i) => [i.quote, i.detail, i.status]), [['booking app', 'booking app', 'confirmed']]);
+    const vague = items.filter((i) => i.status === 'unclear');
+    assert.deepEqual(vague.map((i) => i.quote), ['simple']);
+    assert.ok(buildQuestions(items, request).some((q) => q.includes('“simple”')));
+    assert.ok(!buildQuestions(items, request).some((q) => q.startsWith('What exactly should we deliver')));
+    assert.match(buildBrief(items), /DELIVERABLES\n- booking app\n/);
+  }
+
+  const others = [['Build us a modern, fun website for our gym.', 'website', 'modern, fun'],
+    ['I need a beautiful landing page.', 'landing page', 'beautiful']];
+  for (const [text, noun, adjective] of others) {
+    const items = findGaps(text, []);
+    assert.ok(items.some((i) => i.quote === noun && i.status === 'confirmed' && i.category === 'deliverables'), text);
+    assert.ok(items.some((i) => i.quote === adjective && i.status === 'unclear'), text);
+  }
+
+  // Not clearly requested: nothing is confirmed on the client's behalf.
+  for (const text of ['Maybe we need a simple app.', 'We do not want a simple website.',
+    'Do you think we need a modern app?', 'We want a simple app or website.', 'We want a simple app icon.']) {
+    assert.ok(!findGaps(text, []).some((i) => i.category === 'deliverables' && i.status === 'confirmed'), text);
   }
 });

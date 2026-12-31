@@ -1,12 +1,14 @@
 import {
-  MAX_REQUEST, MAX_QUESTIONS, CATEGORIES, STATUS_LABELS, findQuote, findVague, editItem,
+  MAX_REQUEST, MAX_QUESTIONS, CATEGORIES, STATUS_LABELS, editItem,
   buildQuestions, buildChecklist, buildBrief, formatQuestions, openPoints,
 } from './shared/core.js';
 import * as store from './history.js';
 import { createDeck } from './deck.js';
 import { EXAMPLES } from './examples.js';
+import { $, el, highlight } from './dom.js';
+import { sharePayload } from './shared/share.js';
+import { makeLink, route } from './share-ui.js';
 
-const $ = (id) => document.getElementById(id);
 const deck = createDeck(document.querySelector('main'));
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const CLIENT_TIMEOUT_MS = 52_000;
@@ -80,17 +82,6 @@ function endProgress(state, label) {
   $('progress').className = `progress ${state}`;
   $('phase').textContent = label;
   $('skeleton').hidden = true;
-}
-
-function el(tag, props = {}, ...children) {
-  const node = document.createElement(tag);
-  for (const [key, value] of Object.entries(props)) {
-    if (key.startsWith('on')) node.addEventListener(key.slice(2), value);
-    else if (key in node) node[key] = value;
-    else node.setAttribute(key, value);
-  }
-  node.append(...children.filter((c) => c !== null && c !== undefined && c !== false));
-  return node;
 }
 
 function notice(message) {
@@ -189,6 +180,7 @@ async function analyze() {
   if (saveTimer) persist();
   report = null;
   $('report').hidden = true;
+  leaveReview();
   $('progress').hidden = false;
   $('recent').hidden = true;
   startProgress();
@@ -271,6 +263,8 @@ $('cancel').addEventListener('click', () => running?.abort('cancel'));
 
 function showReport({ focus = true } = {}) {
   $('report').hidden = false;
+  $('share-link').hidden = true;
+  $('share-status').textContent = '';
   renderOriginal();
   renderItems();
   renderDerived();
@@ -282,31 +276,7 @@ function showReport({ focus = true } = {}) {
 }
 
 function renderOriginal() {
-  const text = report.request;
-  const quotes = report.items.filter((i) => i.quote)
-    .map((i) => ({ id: i.id, range: findQuote(text, i.quote) })).filter((q) => q.range);
-  const vague = findVague(text);
-  const cuts = new Set([0, text.length]);
-  for (const { range } of quotes) cuts.add(range.start).add(range.end);
-  for (const v of vague) cuts.add(v.start).add(v.end);
-  const points = [...cuts].sort((a, b) => a - b);
-
-  const out = $('original');
-  out.replaceChildren();
-  for (let k = 0; k < points.length - 1; k++) {
-    const [a, b] = [points[k], points[k + 1]];
-    const ids = quotes.filter((q) => q.range.start <= a && q.range.end >= b).map((q) => q.id);
-    const isVague = vague.some((v) => v.start <= a && v.end >= b);
-    const piece = text.slice(a, b);
-    if (ids.length) {
-      out.append(el('mark', {
-        textContent: piece, className: isVague ? 'vague' : '', 'data-items': ids.join(' '),
-        title: 'Show the matching item', onclick: () => showItem(ids[0]),
-      }));
-    } else if (isVague) {
-      out.append(el('span', { textContent: piece, className: 'vague', title: 'Vague wording' }));
-    } else out.append(piece);
-  }
+  highlight($('original'), report.request, report.items, showItem);
 }
 
 function flash(nodes) {
@@ -346,14 +316,15 @@ function itemCard(initial) {
     badge.className = `badge ${item.status}`;
     badge.textContent = STATUS_LABELS[item.status];
     select.value = item.status;
-    origin.textContent = !item.edited ? '' : item.quote ? 'edited by you' : 'added by you, not quoted from the request';
+    origin.className = item.byClient ? 'badge client' : 'muted small';
+    origin.textContent = item.byClient ? 'Changed by client' : !item.edited ? '' : item.quote ? 'edited by you' : 'added by you, not quoted from the request';
     hint.textContent = item.status === 'missing' && item.detail.trim()
       ? 'Choose Confirmed or Unclear to use this answer in the brief.'
       : item.status === 'missing' ? 'Type an answer, then set the status.' : '';
     hint.hidden = !hint.textContent;
   };
   const change = (changes) => {
-    report.items = report.items.map((i) => (i.id === initial.id ? editItem(i, changes) : i));
+    report.items = report.items.map((i) => (i.id === initial.id ? editItem(i, { ...changes, byClient: false }) : i));
     paint();
     renderDerived();
     scheduleSave();
@@ -420,7 +391,8 @@ function renderItems() {
 
 /* ---------- Checklist, questions, brief ---------- */
 
-const currentQuestions = () => report.questionsOverride ?? buildQuestions(report.items, report.request);
+const currentQuestions = () => report.questionsOverride
+  ?? buildQuestions(report.items, report.request, (report.answers || []).map((a) => a.question));
 
 function renderDerived() {
   const counts = { confirmed: 0, unclear: 0, missing: 0 };
@@ -519,7 +491,7 @@ $('reset-questions').addEventListener('click', () => {
 });
 
 function renderBrief() {
-  $('brief').value = report.briefOverride ?? buildBrief(report.items);
+  $('brief').value = report.briefOverride ?? buildBrief(report.items, report.answers);
   $('brief-edited').hidden = report.briefOverride === null;
 }
 $('brief').addEventListener('input', () => {
@@ -567,6 +539,7 @@ const statusCounts = (saved) => Object.entries(STATUS_LABELS).map(([status, labe
 function openReport(saved) {
   running?.abort('cancel');
   if (saveTimer) persist();
+  leaveReview();
   // Read again: the card may be older than the last saved edit.
   const fresh = store.list().find((r) => r.id === saved.id) || saved;
   report = { checks: {}, extraChecks: [], briefOverride: null, questionsOverride: null, ...fresh };
@@ -617,6 +590,7 @@ function renderHistory() {
 }
 
 function closeReport() {
+  leaveReview();
   clearTimeout(saveTimer);
   saveTimer = null;
   report = null;
@@ -651,3 +625,42 @@ $('clear-history').addEventListener('click', () => {
 });
 
 renderRecent();
+
+/* ---------- Section bar ---------- */
+
+// The bar follows the report: shown when there is one, hidden otherwise.
+new MutationObserver(() => { $('sectionbar').hidden = $('report').hidden; })
+  .observe($('report'), { attributes: true, attributeFilter: ['hidden'] });
+document.querySelectorAll('[data-goto]').forEach((button) => button.addEventListener('click', () => {
+  scrollTo($(button.dataset.goto));
+}));
+
+/* ---------- Sharing ---------- */
+
+// Drops a returned link from the address bar once the user moves on.
+function leaveReview() {
+  $('changes').hidden = true;
+  if (location.hash.startsWith('#back=')) history.replaceState(null, '', location.pathname);
+}
+
+$('share').addEventListener('click', () => {
+  if (saveTimer) persist();
+  makeLink('share', sharePayload(report, currentQuestions()),
+    { field: $('share-link'), status: $('share-status'), copy, button: $('share') });
+});
+
+route({
+  copy,
+  findReport: (id) => store.list().find((r) => r.id === id),
+  report: () => report,
+  open: (next) => {
+    report = { checks: {}, extraChecks: [], briefOverride: null, questionsOverride: null, ...next };
+    showReport({ focus: false });
+  },
+  update: (next, keep) => {
+    report = next;
+    showReport({ focus: false });
+    if (keep) persist();
+  },
+  reveal: (node) => scrollTo(node),
+});

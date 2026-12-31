@@ -43,6 +43,14 @@
       </div>
     </form>
 
+    <nav id="sectionbar" class="sectionbar" aria-label="Report sections" hidden>
+      <button type="button" data-goto="review-card">Review</button>
+      <button type="button" data-goto="checklist-card">Checklist</button>
+      <button type="button" data-goto="questions-card">Questions</button>
+      <button type="button" data-goto="brief-card">Brief</button>
+      <button type="button" data-goto="share-card">Share</button>
+    </nav>
+
     <section id="progress" class="progress" aria-label="Progress" hidden>
       <div class="row between">
         <p id="phase" class="phase">Ready</p>
@@ -79,6 +87,44 @@
       <p class="muted small">History stays in this browser.</p>
     </section>
 
+    <section id="link-error" class="sheet card" hidden>
+      <h2>This link can’t be opened</h2>
+      <p id="link-error-text" role="alert"></p>
+      <a class="btn" href="/">Open BriefReady</a>
+    </section>
+
+    <section id="changes" class="sheet card" aria-labelledby="changes-title" hidden>
+      <h2 id="changes-title">Changes from the client</h2>
+      <p id="changes-note" class="muted small"></p>
+      <ul id="change-list" class="plain"></ul>
+    </section>
+
+    <div id="client" hidden>
+      <section class="sheet card" aria-labelledby="client-title">
+        <h2 id="client-title">Check this project brief</h2>
+        <p>Answer the questions, correct anything that’s wrong, add what’s missing, then use Send back at the bottom.</p>
+        <p class="warning">Anyone with this link can read the brief.</p>
+        <h3>Original request</h3>
+        <div id="client-original" class="client-text"></div>
+      </section>
+      <section class="sheet card" aria-labelledby="client-q-title">
+        <h3 id="client-q-title">Questions for you</h3>
+        <ol id="client-questions"></ol>
+      </section>
+      <section class="sheet card" aria-labelledby="client-items-title">
+        <h2 id="client-items-title">Details</h2>
+        <div id="client-items"></div>
+      </section>
+      <section class="sheet card" aria-labelledby="client-brief-title">
+        <h3 id="client-brief-title">Brief with your changes</h3>
+        <textarea id="client-brief" aria-labelledby="client-brief-title" rows="20" readonly></textarea>
+        <p class="warning">Anyone with the link can read the brief.</p>
+        <button type="button" id="send-back" class="btn primary">Send back</button>
+        <p id="client-status" role="status" class="small"></p>
+        <input type="text" id="client-link" aria-label="Link to send back" readonly hidden>
+      </section>
+    </div>
+
     <div id="report" hidden>
       <section id="review-card" class="sheet card" aria-labelledby="report-title">
       <div class="report-head">
@@ -95,7 +141,7 @@
       </div>
       </section>
 
-      <section class="sheet card" aria-labelledby="checklist-title">
+      <section id="checklist-card" class="sheet card" aria-labelledby="checklist-title">
         <h3 id="checklist-title">Checklist</h3>
         <ul id="checklist" class="plain"></ul>
         <button type="button" id="add-check" class="btn">Add checklist item</button>
@@ -103,7 +149,7 @@
         <ul id="open-points"></ul>
       </section>
 
-      <section class="sheet card" aria-labelledby="questions-title">
+      <section id="questions-card" class="sheet card" aria-labelledby="questions-title">
         <div class="row between">
           <h3 id="questions-title">Questions for the client</h3>
           <button type="button" id="copy-questions" class="btn">Copy questions</button>
@@ -114,13 +160,22 @@
         <button type="button" id="add-question" class="btn">Add question</button>
       </section>
 
-      <section class="sheet card" aria-labelledby="brief-title">
+      <section id="brief-card" class="sheet card" aria-labelledby="brief-title">
         <div class="row between">
           <h3 id="brief-title">Project brief</h3>
           <button type="button" id="copy-brief" class="btn primary">Copy brief</button>
         </div>
         <p id="brief-edited" class="edited" hidden>You edited the brief, so it no longer updates from the items. <button type="button" class="link" id="reset-brief">Rebuild from items</button></p>
         <textarea id="brief" aria-labelledby="brief-title" rows="22"></textarea>
+      </section>
+
+      <section id="share-card" class="sheet card" aria-labelledby="share-title">
+        <h3 id="share-title">Share</h3>
+        <p>Send your client a link to answer the questions and correct the brief.</p>
+        <p class="warning">Anyone with the link can read the brief, including the original request.</p>
+        <button type="button" id="share" class="btn primary">Share with client</button>
+        <p id="share-status" role="status" class="small"></p>
+        <input type="text" id="share-link" aria-label="Link for the client" readonly hidden>
       </section>
     </div>
   </main>

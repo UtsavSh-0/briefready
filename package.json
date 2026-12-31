@@ -4,10 +4,10 @@
   "description": "Turn one pasted client request into an editable project brief.",
   "type": "module",
   "private": true,
-  "engines": { "node": ">=22.9" },
+  "engines": { "node": ">=20.12" },
   "scripts": {
-    "start": "node --env-file-if-exists=.env server.js",
-    "test": "node --test test/*.test.js"
+    "start": "node server.js",
+    "test": "node --test"
   },
   "dependencies": { "express": "^5.1.0" }
 }

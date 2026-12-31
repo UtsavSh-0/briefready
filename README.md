@@ -1,104 +1,311 @@
 # BriefReady
 
-Paste one client request and get an editable project brief: items marked
-Confirmed, Unclear or Missing, exact quotes highlighted in the original,
-a checklist, and up to 7 questions to send back.
+**Turn one messy client request into a clear, editable project brief.**
 
-Node.js + Express, plain HTML/CSS/JS, no build step, no database, no login.
+Paste what the client sent. BriefReady shows what is settled, what is not, and
+what to ask next. Every Confirmed or Unclear item from the AI is backed by an
+exact quote that code checks against the original text.
 
-## Run it locally
+![BriefReady home screen](images/home.png)
 
-Needs Node 22.9 or newer and a Groq API key from https://console.groq.com/keys.
+## Contents
+
+- [Features](#features)
+- [Screenshots](#screenshots)
+- [Tech stack](#tech-stack)
+- [Getting started](#getting-started)
+- [Configuration](#configuration)
+- [How it works](#how-it-works)
+- [Status rules](#status-rules)
+- [Sharing with a client](#sharing-with-a-client)
+- [API](#api)
+- [Project structure](#project-structure)
+- [Testing](#testing)
+- [Deployment](#deployment)
+- [Privacy and security](#privacy-and-security)
+- [Limitations](#limitations)
+- [Troubleshooting](#troubleshooting)
+
+## Features
+
+- **One paste, one click.** Up to 5,000 characters, with three example requests.
+- **Live progress.** Reading, AI extracting, checking quotes, finding gaps and
+  building the brief, streamed as each step happens.
+- **Quote-backed review.** Quoted phrases are highlighted in the original and
+  vague words are underlined.
+- **Seven categories.** Deliverables, features, constraints, dates,
+  responsibilities, content and definition of done.
+- **Clear statuses.** Confirmed, Unclear or Missing, shown with colour and text.
+- **Gap finding.** Flags decisions such as budget, deadline, approver and pages.
+- **Client questions.** Up to 7, most important first, ready to copy.
+- **Checklist and brief.** Built from confirmed items only, with everything else
+  under Open points.
+- **Client sharing without a database.** The client edits in their browser and
+  you accept or reject each change.
+- **Local history.** Reopen, delete or clear past briefs.
+- **Responsive.** Works on desktop and phones and respects reduced motion.
+
+## Screenshots
+
+### Review
+
+The original request sits beside the extracted items.
+
+![Review with highlighted request and deliverables](images/review.png)
+
+Each item shows its status, an editable detail and the quote behind it.
+
+![Features and constraints with verified quotes](images/quotes.png)
+
+### Questions for the client
+
+![Prioritised client questions](images/questions.png)
+
+### Checklist and open points
+
+![Checklist and open points](images/checklist.png)
+
+### Project brief
+
+![Editable project brief with copy button](images/brief.png)
+
+### Share with client
+
+![Share with client link and warning](images/share.png)
+
+### Review the client's changes
+
+![Accept or reject changes from the client](images/client-changes.png)
+
+### History
+
+<img src="images/history.png" alt="History panel with open and delete buttons" width="360">
+
+## Tech stack
+
+| Layer | Choice |
+|---|---|
+| Server | Node.js 20.12+, Express 5 |
+| Frontend | Plain HTML, CSS and JavaScript (ES modules), no build step |
+| AI | Groq chat completions API, called from the server only |
+| Streaming | Server-sent events |
+| Storage | Browser `localStorage`; no database, no login |
+| Tests | Node's built-in test runner |
+
+## Getting started
+
+### Requirements
+
+- [Node.js](https://nodejs.org) 20.12 or newer
+- A [Groq API key](https://console.groq.com/keys)
+
+### Install and run
 
 ```bash
 npm install
-cp .env.example .env    # then put your key in .env
-npm start               # http://localhost:3000
-npm test
+cp .env.example .env    # Windows Command Prompt: copy .env.example .env
 ```
 
-## Settings
+Add your key to `.env`, then start the app:
+
+```bash
+npm start
+```
+
+Open <http://localhost:3000>.
+
+## Configuration
 
 | Variable | Required | Purpose |
 |---|---|---|
-| `GROQ_API_KEY` | yes | Used by the server only; never sent to the browser |
-| `GROQ_MODEL` | yes | First attempt |
-| `GROQ_FALLBACK_MODEL` | recommended | Retries, and if the main model is not found |
-| `PORT` | no | Default 3000; most hosts set it for you |
-| `TRUST_PROXY` | no | Number of reverse proxies in front (usually `1`) |
+| `GROQ_API_KEY` | Yes | Used by the server only; never sent to the browser |
+| `GROQ_MODEL` | Yes | Model for the first attempt |
+| `GROQ_FALLBACK_MODEL` | Recommended | Used for retries, rate limits and a missing main model |
+| `PORT` | No | Defaults to 3000; most hosts set it for you |
+| `TRUST_PROXY` | No | Number of reverse proxies in front (usually `1`) |
 
-## Groq limits
+`.env.example` uses `openai/gpt-oss-20b` as the main model and
+`openai/gpt-oss-120b` as the fallback. Model names and token limits change, so
+check [Groq's models](https://console.groq.com/docs/models) and
+[your limits](https://console.groq.com/settings/limits).
 
-Defaults are `openai/gpt-oss-20b` (fast) with `openai/gpt-oss-120b` for
-retries. Groq limits each model separately, so a rate-limited request moves to
-the second model. Per-minute token limits can be small: check yours at
-https://console.groq.com/settings/limits.
+## How it works
 
-## Deploy
+```text
+Client request
+      |
+      v
+POST /api/analyze ---> Groq extraction (one per click)
+      |
+      v
+Code checks every quote
+      |
+      v
+Code flags vague words and finds missing decisions
+      |
+      v
+Review, questions, checklist and brief
+```
 
-Any host that runs a long-lived Node process works. It must allow streaming
-responses for at least 50 seconds.
+- Each click makes one extraction, with at most 2 retries and a 45-second total
+  limit. No artificial delays are added.
+- Your typed text stays in the box if a request fails, with a **Try again** button.
+- Edits rebuild the questions, checklist and brief in the browser, with no
+  further AI calls.
+
+## Status rules
+
+| Status | Meaning |
+|---|---|
+| Confirmed | Clearly stated, or confirmed by you |
+| Unclear | Stated, but vague or undecided |
+| Missing | Needed, but not stated |
+
+These rules are enforced in code (`public/shared/core.js`), not left to the AI:
+
+- A quote must appear word for word in the request. Only spacing and
+  curly or straight punctuation may differ. Otherwise the item becomes Missing
+  and the AI's detail is discarded.
+- A detail with a number that is not in its quote is replaced by the quote and
+  marked Unclear.
+- Vague wording makes an item Unclear, with one item per phrase.
+- A vague adjective on a clearly requested deliverable is separated from it. In
+  "We want a simple booking app", *booking app* is Confirmed and only *simple*
+  is Unclear.
+- An empty item is never Confirmed.
+- Only Confirmed items appear in the brief's sections and the checklist.
+- Pages or screens are asked about only for websites and apps.
+- Items you add or edit are labelled as yours.
+
+## Sharing with a client
+
+1. Click **Share with client** and send the link.
+2. The client answers questions, edits or adds items and previews the brief.
+3. The client clicks **Send back** and sends you the new link.
+4. Open it and **Accept** or **Reject** each change.
+
+The request, items and questions are compressed into the part of the link after
+`#`, which browsers do not send to the server. The client view makes no AI
+calls, and your history changes only when you accept a change.
+
+> **Warning:** anyone with the link can read the brief, including the original
+> request. A link cannot be revoked or set to expire.
+
+- A `localhost` link opens only on your own computer. Deploy before sharing.
+- Links are limited to 30,000 characters. Some chat apps cut long links.
+- Links are not signed, so read each returned change before accepting it.
+
+## API
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/health` | Returns `{"ok": true}` |
+| `POST` | `/api/analyze` | Body `{"text": "..."}`; streams server-sent events |
+
+Events from `/api/analyze`:
+
+| Event | Data |
+|---|---|
+| `stage` | `step`, `state` and `note` for each progress step |
+| `result` | `items` and the `model` used |
+| `error` | `message` and `retryable` |
+
+Invalid input returns `400`. More than 10 requests per minute from one IP
+address returns `429`.
+
+## Project structure
+
+```text
+.
+├── server.js            Entry point: loads .env and starts the app
+├── lib/
+│   ├── app.js           Express app, streaming endpoint, rate limit
+│   └── groq.js          Groq calls, retries and timeouts
+├── public/
+│   ├── index.html       Page markup
+│   ├── styles.css       Styles
+│   ├── app.js           Review, editing and history
+│   ├── share-ui.js      Client view and change review
+│   ├── history.js       Saved reports in the browser
+│   ├── deck.js          Stacked card scrolling
+│   ├── dom.js           Small DOM helpers and highlighting
+│   ├── examples.js      Example requests
+│   └── shared/
+│       ├── core.js      Quote checking, gaps, questions, brief
+│       └── share.js     Link encoding, validation and changes
+├── test/                Automated tests
+├── images/              Screenshots used in this README
+└── .env.example         Settings template
+```
+
+## Testing
+
+```bash
+npm test
+```
+
+The tests cover quote checking, vague wording, gap finding, question order,
+brief building, share links and the server endpoint. They use a stand-in for
+Groq, so they need no API key.
+
+## Deployment
+
+Use any host that runs a long-lived Node process and allows streaming responses
+for at least 50 seconds.
 
 ### Render
 
-1. Push this folder to a GitHub repository (`.env` is already ignored).
-2. In Render: **New > Web Service**, then choose the repository.
-3. Runtime **Node**, build command `npm ci`, start command `npm start`.
-4. Add environment variables: `GROQ_API_KEY`, `GROQ_MODEL`,
-   `GROQ_FALLBACK_MODEL`, `TRUST_PROXY=1`, `NODE_VERSION=22`.
+1. Push the project to a GitHub repository. Confirm `.env` is not included.
+2. In Render, choose **New > Web Service** and select the repository.
+3. Set runtime to **Node**, build command to `npm ci` and start command to
+   `npm start`.
+4. Add `GROQ_API_KEY`, `GROQ_MODEL`, `GROQ_FALLBACK_MODEL`, `TRUST_PROXY=1` and
+   `NODE_VERSION=22`.
 5. Set the health check path to `/health` and deploy.
 
 ### Your own server
 
 ```bash
 npm ci --omit=dev
-npm start          # keep it running with systemd or pm2
+npm start
 ```
 
-Put HTTPS in front (Caddy, or Nginx with `proxy_buffering off;` and
-`proxy_read_timeout 60s;`) and set `TRUST_PROXY=1`.
+Keep it running with systemd or pm2, and put HTTPS in front with Caddy or Nginx.
+For Nginx, set `proxy_buffering off;`, `proxy_read_timeout 60s;` and
+`TRUST_PROXY=1`.
 
-### Check after deploying
+After deploying, open `/health`, then run one example. All five steps should
+complete and a report should appear.
 
-Open `/health`, then run one example. All five steps should tick and a report
-should appear.
+## Privacy and security
 
-## How it works
+- The API key stays on the server.
+- Request text is sent to Groq. The server does not store or log it. Check
+  Groq's data terms for your plan.
+- History stays in your browser and holds the latest 50 reports. Clearing site
+  data removes it.
+- Content from links is validated and shown as plain text.
+- The server sends a Content Security Policy and rate limits requests per
+  process. A public site spends your API quota, so set a spending limit too.
+- Leave passwords and private data out of requests.
 
-1. The browser posts the text to `POST /api/analyze`.
-2. The server streams each step as a server-sent event while it happens.
-   Only the AI step takes noticeable time; the other steps are instant code,
-   and no delays are added.
-3. One Groq extraction per click: at most 2 retries, 45 seconds in total.
-4. Code (`public/shared/core.js`) checks every quote, flags vague words, adds
-   missing decisions and builds the questions and brief. Edits rebuild them in
-   the browser with no further AI calls.
+## Limitations
 
-## Rules for statuses
-
-- A quote must appear word for word in the request. Only spacing and
-  curly/straight punctuation may differ. If it doesn't, the item becomes
-  Missing and the AI's detail is thrown away.
-- A detail containing a number that isn't in its quote is replaced by the
-  quote and marked Unclear.
-- Any vague wording in an item's quote or text makes it Unclear, one item per phrase.
-- Only confirmed items appear in the brief's sections and the checklist. The rest
-  are listed under Open points.
-- Pages or screens are asked about only for websites and apps.
-- An empty item is never Confirmed.
-- You can confirm an item yourself after talking to the client. It is labelled
-  as added or edited by you.
-
-## Limits
-
-- The quote check proves the quoted words exist. It can't prove the AI's
-  summary means the same thing, so read each detail against its quote.
+- The quote check proves the words exist, not that the AI's summary means the
+  same. Read each detail against its quote.
 - Vague-word and gap detection use English word lists. They can miss things or
   flag words that are fine.
-- History is in this browser's `localStorage` (latest 50 reports; the three
-  newest also appear on the home screen). Clearing
-  site data removes it.
-- The request text is sent to Groq's API. The server does not store or
-  log it. Check Groq's data terms for your plan.
-- The built-in rate limit (10 requests per minute per IP) is per server
-  process. A public site spends your API quota, so set a budget cap too.
+- The deliverable rule covers common wording such as "we want", "I need" and
+  "build us". Other phrasing is left for you to confirm.
+- History does not sync between devices.
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `npm` is not recognized | Install the Node.js LTS version, then open a new terminal |
+| `running scripts is disabled on this system` | In PowerShell, use `npm.cmd install` and `npm.cmd start` |
+| `Could not read package.json` | `cd` into the folder that contains `package.json` |
+| `Cannot find package 'express'` | Run `npm install` |
+| `EADDRINUSE` | Set `PORT=3001` in `.env` |
+| Warning that a `GROQ_` setting is not set | Check that `.env` exists and holds that value |

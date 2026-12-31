@@ -235,18 +235,80 @@ function phraseText(request, phrase) {
   return clause.split(/\s+/).length <= 6 ? clause : request.slice(phrase.start, phrase.end);
 }
 
-const vagueQuestion = (text, words) => (words.every((w) => TIMING.has(w))
+export const vagueQuestion = (text, words) => (words.every((w) => TIMING.has(w))
   ? `What exact date do you mean by “${text}”?`
   : `What do you mean by “${text}”? An example would help.`);
 
+/* ---------- Vague adjective on a requested deliverable ---------- */
+
+// "We want a simple booking app": the booking app is settled, only "simple"
+// is not. Deliberately narrow, so hedged or vague requests stay as they were.
+const ADJ = '(?:simple|basic|modern|nice|clean|sleek|fresh|cool|professional|beautiful|attractive|fun|easy|user[- ]friendly|intuitive|seamless|robust|good|great|premium|fast|flexible|cheap|affordable)';
+const STOP = '(?:for|with|that|to|and|or|of|in|on|as|like|but|so|which|where|from|by|before|a|an|the)';
+const NOUN = '(?:web\\s?apps?|web\\s?sites?|apps?|applications?|sites?|landing page|online (?:store|shop)|portal|dashboard|platform|system|tool|logo|poster|flyer|brochure|banner|video|newsletter|invite|presentation|chatbot|game)';
+const REQUEST_RE = new RegExp(
+  `(?<![\\p{L}\\p{N}])(?:want|wants|need|needs|would like|['’]d like|looking for|require|requires|build|create|make|design|develop|deliverables?:)\\s+`
+  + `(?:(?:us|me)\\s+)?(?:(?:a|an|one|our)\\s+)?(?:new\\s+)?`
+  + `(?<adj>${ADJ}(?:(?:\\s*,\\s*(?:and\\s+)?|\\s+(?:and\\s+|&\\s+)?)${ADJ})*)\\s+`
+  + `(?<noun>(?:(?!${STOP}(?![\\p{L}\\p{N}-]))[\\p{L}\\p{N}][\\p{L}\\p{N}'’-]*\\s+){0,3}${NOUN})`
+  + `(?=\\s*(?:[.,;:!\\n)]|$)|\\s+(?!or(?![\\p{L}]))${STOP}(?![\\p{L}]))`, 'diu');
+
+function requestedDeliverables(request) {
+  const found = [];
+  const all = new RegExp(REQUEST_RE.source, `${REQUEST_RE.flags}g`);
+  for (const match of request.matchAll(all)) {
+    const { start, end } = sentenceBounds(request, match.index);
+    const before = request.slice(start, match.indices.groups.noun[1]);
+    if (request[end] === '?' || /\b(?:not|never|maybe|if|might|perhaps|possibly|probably)\b|n['’]t\b/i.test(before)) continue;
+    const [adjStart, adjEnd] = match.indices.groups.adj;
+    found.push({ start: match.index, adjStart, adjEnd, end: match.indices.groups.noun[1],
+      adj: match.groups.adj, noun: match.groups.noun });
+  }
+  return found;
+}
+
+function settleDeliverables(request, items, requested, nextId) {
+  let result = items;
+  for (const req of requested) {
+    const words = findVague(req.adj).map((v) => lower(v.word));
+    const overlaps = (item, from, to) => {
+      const range = item.quote && findQuote(request, item.quote);
+      return !!range && range.start < to && range.end > from;
+    };
+    // The AI's own version of this deliverable, or of the bare adjective.
+    const same = result.find((i) => i.category === 'deliverables' && overlaps(i, req.adjStart, req.end));
+    const repeats = result.filter((i) => {
+      const range = i !== same && i.quote && findQuote(request, i.quote);
+      return range && range.start >= req.start && range.end <= req.end && findVague(i.quote).length > 0;
+    });
+    const deliverable = { id: same?.id ?? nextId(), category: 'deliverables',
+      topic: same && !findVague(same.topic).length ? same.topic : 'Main deliverable',
+      detail: req.noun, quote: req.noun, status: 'confirmed', question: '', note: '', edited: false };
+    result = result.filter((i) => !repeats.includes(i) && i !== same);
+    result.push(deliverable, { id: nextId(), category: 'constraints', topic: 'Look and feel',
+      detail: req.adj, quote: req.adj, status: 'unclear', vague: words,
+      question: vagueQuestion(req.adj, words), note: 'Flagged for vague wording.', edited: false });
+  }
+  return result;
+}
+
 // Any item with vague wording is Unclear, and each phrase appears only once.
-function settleVague(request, items, nextId) {
-  const phrases = vaguePhrases(request);
+function settleVague(request, items, nextId, requested = []) {
+  // Adjectives already given their own item are not held against other items.
+  const handled = (ph) => requested.some((r) => ph.start < r.adjEnd && ph.end > r.adjStart);
+  const phrases = vaguePhrases(request).filter((ph) => !handled(ph));
+  const elsewhere = new Set(phrases.flatMap((ph) => ph.words));
+  const settled = new Set(requested.flatMap((r) => findVague(r.adj).map((v) => lower(v.word)))
+    .filter((word) => !elsewhere.has(word)));
   const taken = new Map();
   const result = [];
   for (const item of items) {
-    if (item.status === 'missing') { result.push(item); continue; }
-    const words = [...new Set(findVague(`${item.quote}\n${item.detail}\n${item.topic}`).map((v) => lower(v.word)))];
+    if (item.status === 'missing' || (item.quote && requested.some((r) => item.quote === r.adj || (item.category === 'deliverables' && item.quote === r.noun)))) {
+      result.push(item);
+      continue;
+    }
+    const words = [...new Set(findVague(`${item.quote}\n${item.detail}\n${item.topic}`).map((v) => lower(v.word)))]
+      .filter((word) => !settled.has(word));
     if (!words.length) { result.push(item); continue; }
     const range = findQuote(request, item.quote);
     const own = phrases.filter((ph) => range && ph.start < range.end && ph.end > range.start);
@@ -334,7 +396,9 @@ export function findGaps(request, checkedItems) {
   let items = checkedItems.map((i) => ({ ...i }))
     .filter((i) => web || i.quote || !/\bpages?\b|\bscreens?\b/i.test(`${i.topic} ${i.question}`));
   items = settleContent(request, items, nextId);
-  items = settleVague(request, items, nextId);
+  const requested = requestedDeliverables(request);
+  items = settleDeliverables(request, items, requested, nextId);
+  items = settleVague(request, items, nextId, requested);
   const provided = Object.keys(providedContent(request)).length > 0;
 
   for (const d of DECISIONS) {
@@ -370,7 +434,15 @@ export function editItem(item, changes) {
 
 /* ---------- Questions, checklist, brief ---------- */
 
-export function buildQuestions(items, request) {
+/** The question an open item puts to the client. */
+export function questionText(item) {
+  const d = DECISIONS.find((entry) => entry.key === item.gapKey);
+  return item.question || d?.question || (item.status === 'unclear'
+    ? `Can you clarify “${item.topic}”? You wrote: “${item.quote || item.detail}”.`
+    : `Can you tell us about “${item.topic}”?`);
+}
+
+export function buildQuestions(items, request, answered = []) {
   const candidates = [];
   const decision = (key) => DECISIONS.find((d) => d.key === key);
   items.forEach((item, index) => {
@@ -379,13 +451,7 @@ export function buildQuestions(items, request) {
     let priority = d ? d.priority : item.status === 'unclear' ? 7.5 : 9;
     // Vague wording comes straight after the deliverable and budget.
     if (item.status === 'unclear' && item.vague?.length) priority = Math.min(priority, 2.5);
-    let text = item.question || d?.question;
-    if (!text) {
-      text = item.status === 'unclear'
-        ? `Can you clarify “${item.topic}”? You wrote: “${item.quote || item.detail}”.`
-        : `Can you tell us about “${item.topic}”?`;
-    }
-    candidates.push({ text, priority, index });
+    candidates.push({ text: questionText(item), priority, index });
   });
   const asked = items.filter((i) => i.status === 'unclear').flatMap((i) => i.vague || []);
   const settled = items.filter((i) => i.status === 'confirmed').flatMap((i) => i.vague || []);
@@ -398,7 +464,7 @@ export function buildQuestions(items, request) {
       text: `What do you mean by “${v.word}”? An example would help.` });
   });
   candidates.sort((a, b) => a.priority - b.priority || a.index - b.index);
-  return [...new Set(candidates.map((c) => c.text))].slice(0, MAX_QUESTIONS);
+  return [...new Set(candidates.map((c) => c.text))].filter((q) => !answered.includes(q)).slice(0, MAX_QUESTIONS);
 }
 
 export function itemLine(item) {
@@ -420,7 +486,7 @@ export function buildChecklist(items, checks = {}, extra = []) {
   return [...derived, ...extra.map((e) => ({ ...e, custom: true }))];
 }
 
-export function buildBrief(items) {
+export function buildBrief(items, answers = []) {
   const lines = ['PROJECT BRIEF', ''];
   for (const category of CATEGORIES) {
     lines.push(category.label.toUpperCase());
@@ -428,6 +494,9 @@ export function buildBrief(items) {
     if (!own.length) lines.push('- None confirmed yet');
     for (const item of own) lines.push(`- ${itemLine(item)}`);
     lines.push('');
+  }
+  if (answers.length) {
+    lines.push('CLIENT ANSWERS', ...answers.map((a) => `- ${a.question} ${a.answer}`), '');
   }
   const open = openPoints(items);
   lines.push('OPEN POINTS', ...(open.length ? open.map((line) => `- ${line}`) : ['- None']));

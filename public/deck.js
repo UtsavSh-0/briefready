@@ -12,9 +12,13 @@ export function createDeck(root) {
     frame = 0;
     const list = visible();
     const height = innerHeight;
+    // Keep cards clear of the section bar while it is showing.
+    const bar = root.querySelector('.sectionbar');
+    const offset = bar && !bar.hidden && bar.offsetHeight ? bar.offsetHeight + 8 : 0;
     list.forEach((card, i) => {
-      const top = Math.min(10 + Math.min(i, 5) * 10, height - card.offsetHeight - 16);
+      const top = Math.min(offset + 10 + Math.min(i, 5) * 10, height - card.offsetHeight - 16);
       card.style.top = `${top}px`;
+      card.style.scrollMarginTop = `${offset + 10}px`;
     });
     const rects = list.map((c) => c.getBoundingClientRect());
     list.forEach((card, i) => {
@@ -43,6 +47,8 @@ export function createDeck(root) {
 
   const resize = new ResizeObserver(queue);
   cards.forEach((c) => resize.observe(c));
+  const bar = root.querySelector('.sectionbar');
+  if (bar) resize.observe(bar);
   addEventListener('scroll', queue, { passive: true });
   addEventListener('resize', queue);
   queue();
