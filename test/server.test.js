@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createApp, proxyHops } from '../lib/app.js';
@@ -165,4 +166,12 @@ test('a daily total applies to everyone, and blank requests do not use it up', a
 
 test('a proxy is trusted only when given as a count', () => {
   assert.deepEqual(['1', '2', '0', '', undefined, 'true', 'false', '-1', '1.5'].map(proxyHops), [1, 2, 0, 0, 0, 0, 0, 0, 0]);
+});
+
+test('vercel.json sends the same security headers the server does', async (t) => {
+  const config = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url)));
+  const server = createApp({ env }).listen(0);
+  t.after(() => { server.closeAllConnections(); server.close(); });
+  const res = await fetch(`http://127.0.0.1:${server.address().port}/health`);
+  for (const { key, value } of config.headers[0].headers) assert.equal(res.headers.get(key), value, key);
 });

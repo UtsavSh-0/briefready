@@ -226,7 +226,8 @@ address, or the site's daily total, returns `429`.
 
 ```text
 .
-├── server.js            Entry point: loads .env and starts the app
+├── server.js            Entry point: starts the server, or exports it for Vercel
+├── vercel.json          Vercel settings and security headers
 ├── lib/
 │   ├── app.js           Express app, streaming endpoint, rate limit
 │   └── groq.js          Groq calls, retries and timeouts
@@ -259,8 +260,28 @@ Groq, so they need no API key.
 
 ## Deployment
 
-Use any host that runs a long-lived Node process and allows streaming responses
-for at least 50 seconds.
+Use Vercel, or any host that runs a long-lived Node process. Either way,
+streaming responses must be allowed for at least 50 seconds.
+
+### Vercel
+
+1. Push the project to a GitHub repository. Confirm `.env` is not included.
+2. In Vercel, choose **Add New > Project** and import the repository. If
+   `package.json` is in a subfolder, set that folder as the **Root Directory**.
+3. Keep the **Express** preset. No build command is needed.
+4. Add the environment variables `GROQ_API_KEY`, `GROQ_MODEL` and
+   `GROQ_FALLBACK_MODEL`. `PORT` and `TRUST_PROXY` are not needed.
+5. Click **Deploy**, then open `/health` and run one example.
+
+If you change an environment variable later, redeploy.
+
+How it works on Vercel: `server.js` exports the app to run as a function, files
+in `public/` are served by Vercel's CDN, and `vercel.json` sets the security
+headers for them.
+
+> **Note:** the request limits are kept in memory. On Vercel each running
+> instance counts separately and forgets when it stops, so the daily total is
+> not a firm cap. Set a spending limit in Groq as well.
 
 ### Render
 
