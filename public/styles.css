@@ -263,6 +263,8 @@ body { padding-bottom: 40px; }
 }
 @keyframes blink { 50% { opacity: .2; } }
 /* Section bar */
+#code-form { display: flex; flex-wrap: wrap; gap: 8px; }
+#code-form input, #share-code { flex: 1; min-width: 0; font-family: ui-monospace, monospace; letter-spacing: .04em; }
 .sectionbar { position: sticky; top: 6px; z-index: 6; display: flex; gap: 4px; margin: -18px 0 28px; padding: 6px;
   background: rgb(16 21 46 / .94); border: 1px solid rgb(216 180 106 / .55); border-radius: 99px;
   box-shadow: 0 10px 24px rgb(5 8 25 / .4); }

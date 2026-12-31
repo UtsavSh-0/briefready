@@ -87,6 +87,16 @@
       <p class="muted small">History stays in this browser.</p>
     </section>
 
+    <section id="code-gate" class="sheet card" aria-labelledby="code-title" hidden>
+      <h2 id="code-title">Enter the code</h2>
+      <p>This brief is encrypted. The person who sent the link has the code.</p>
+      <form id="code-form">
+        <input type="text" id="code-input" aria-labelledby="code-title" placeholder="XXXX-XXXX-XXXX-XXXX" maxlength="40" autocomplete="off" spellcheck="false">
+        <button type="submit" class="btn primary">Open</button>
+      </form>
+      <p id="code-status" role="alert" class="small"></p>
+    </section>
+
     <section id="link-error" class="sheet card" hidden>
       <h2>This link can’t be opened</h2>
       <p id="link-error-text" role="alert"></p>
@@ -103,7 +113,7 @@
       <section class="sheet card" aria-labelledby="client-title">
         <h2 id="client-title">Check this project brief</h2>
         <p>Answer the questions, correct anything that’s wrong, add what’s missing, then use Send back at the bottom.</p>
-        <p class="warning">Anyone with this link can read the brief.</p>
+        <p class="warning">Anyone with this link and its code can read the brief.</p>
         <h3>Original request</h3>
         <div id="client-original" class="client-text"></div>
       </section>
@@ -172,10 +182,17 @@
       <section id="share-card" class="sheet card" aria-labelledby="share-title">
         <h3 id="share-title">Share</h3>
         <p>Send your client a link to answer the questions and correct the brief.</p>
-        <p class="warning">Anyone with the link can read the brief, including the original request.</p>
+        <p class="warning">Anyone with both the link and the code can read the brief, including the original request.</p>
         <button type="button" id="share" class="btn primary">Share with client</button>
         <p id="share-status" role="status" class="small"></p>
         <input type="text" id="share-link" aria-label="Link for the client" readonly hidden>
+        <div id="share-code-row" hidden>
+          <p class="small">Send this code separately, for example by phone or in a different app.</p>
+          <div class="row">
+            <input type="text" id="share-code" aria-label="Code that opens the link" readonly>
+            <button type="button" id="copy-code" class="btn">Copy code</button>
+          </div>
+        </div>
       </section>
     </div>
   </main>

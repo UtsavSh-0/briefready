@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createApp } from '../lib/app.js';
+import { createApp, proxyHops } from '../lib/app.js';
 import { extract, requestBody } from '../lib/groq.js';
 
 const env = { GROQ_API_KEY: 'k', GROQ_MODEL: 'openai/gpt-oss-20b', GROQ_FALLBACK_MODEL: 'openai/gpt-oss-120b' };
@@ -150,4 +150,19 @@ test('requests are rate limited', async (t) => {
   const post = await serve(t, fake(good), { limit: { max: 1 } });
   await (await post(JSON.stringify({ text: 'a' }))).text();
   assert.equal((await post(JSON.stringify({ text: 'a' }))).status, 429);
+});
+
+test('a daily total applies to everyone, and blank requests do not use it up', async (t) => {
+  const post = await serve(t, fake(good), { limit: { max: 100, daily: 1 } });
+  assert.equal((await post(JSON.stringify({ text: '   ' }))).status, 400);
+  const first = await post(JSON.stringify({ text: 'We need a website.' }));
+  assert.equal(first.status, 200);
+  await first.text();
+  const second = await post(JSON.stringify({ text: 'We need a website.' }));
+  assert.equal(second.status, 429);
+  assert.match((await second.json()).message, /daily limit/);
+});
+
+test('a proxy is trusted only when given as a count', () => {
+  assert.deepEqual(['1', '2', '0', '', undefined, 'true', 'false', '-1', '1.5'].map(proxyHops), [1, 2, 0, 0, 0, 0, 0, 0, 0]);
 });

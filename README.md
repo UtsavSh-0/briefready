@@ -122,7 +122,8 @@ Open <http://localhost:3000>.
 | `GROQ_MODEL` | Yes | Model for the first attempt |
 | `GROQ_FALLBACK_MODEL` | Recommended | Used for retries, rate limits and a missing main model |
 | `PORT` | No | Defaults to 3000; most hosts set it for you |
-| `TRUST_PROXY` | No | Number of reverse proxies in front (usually `1`) |
+| `RATE_LIMIT_PER_DAY` | No | Requests the whole site accepts in 24 hours; default 200 |
+| `TRUST_PROXY` | No | Number of reverse proxies in front, such as `1`. Leave unset if there is none |
 
 `.env.example` uses `openai/gpt-oss-20b` as the main model and
 `openai/gpt-oss-120b` as the fallback. Model names and token limits change, so
@@ -179,21 +180,29 @@ These rules are enforced in code (`public/shared/core.js`), not left to the AI:
 
 ## Sharing with a client
 
-1. Click **Share with client** and send the link.
-2. The client answers questions, edits or adds items and previews the brief.
-3. The client clicks **Send back** and sends you the new link.
-4. Open it and **Accept** or **Reject** each change.
+1. Click **Share with client**. Send the link.
+2. Send the **code** separately, by phone or in a different app.
+3. The client enters the code, answers questions, edits or adds items and
+   previews the brief.
+4. The client clicks **Send back** and sends you the new link.
+5. Open it and **Accept** or **Reject** each change.
 
-The request, items and questions are compressed into the part of the link after
-`#`, which browsers do not send to the server. The client view makes no AI
-calls, and your history changes only when you accept a change.
+The request, items and questions are compressed, encrypted with AES-256-GCM and
+placed after `#`, which browsers do not send to the server. Each brief gets a
+random 80-bit code that is never part of the link. A link cannot be read,
+altered or made up without it. The client view makes no AI calls, and your
+history changes only when you accept a change.
 
-> **Warning:** anyone with the link can read the brief, including the original
-> request. A link cannot be revoked or set to expire.
+> **Warning:** anyone with both the link and the code can read and change the
+> brief. Neither can be revoked or set to expire.
 
+- The browser that created the brief remembers its code, so returned links open
+  directly there. Elsewhere you are asked for it.
+- Deleting a brief from history also deletes your copy of its code.
+- Encryption needs `https`, or `localhost`.
 - A `localhost` link opens only on your own computer. Deploy before sharing.
 - Links are limited to 30,000 characters. Some chat apps cut long links.
-- Links are not signed, so read each returned change before accepting it.
+- Links made by an earlier, unencrypted version no longer open.
 
 ## API
 
@@ -210,8 +219,8 @@ Events from `/api/analyze`:
 | `result` | `items` and the `model` used |
 | `error` | `message` and `retryable` |
 
-Invalid input returns `400`. More than 10 requests per minute from one IP
-address returns `429`.
+Invalid input returns `400`. Exceeding 10 requests per minute from one IP
+address, or the site's daily total, returns `429`.
 
 ## Project structure
 
@@ -284,9 +293,13 @@ complete and a report should appear.
   Groq's data terms for your plan.
 - History stays in your browser and holds the latest 50 reports. Clearing site
   data removes it.
-- Content from links is validated and shown as plain text.
-- The server sends a Content Security Policy and rate limits requests per
-  process. A public site spends your API quota, so set a spending limit too.
+- Shared links are encrypted, tamper-checked, validated and shown as plain text.
+- The server sends a Content Security Policy, limits requests per address and
+  per day, and trusts a proxy only when `TRUST_PROXY` is a number.
+- Limits are held in memory: they reset on restart and are not shared between
+  server instances. There is no login, so anyone can use up the daily total.
+  Set a spending limit with Groq too.
+- History, including share codes, is stored unencrypted in your browser.
 - Leave passwords and private data out of requests.
 
 ## Limitations

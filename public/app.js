@@ -6,7 +6,7 @@ import * as store from './history.js';
 import { createDeck } from './deck.js';
 import { EXAMPLES } from './examples.js';
 import { $, el, highlight } from './dom.js';
-import { sharePayload } from './shared/share.js';
+import { sharePayload, newCode } from './shared/share.js';
 import { makeLink, route } from './share-ui.js';
 
 const deck = createDeck(document.querySelector('main'));
@@ -262,8 +262,10 @@ $('cancel').addEventListener('click', () => running?.abort('cancel'));
 /* ---------- Report ---------- */
 
 function showReport({ focus = true } = {}) {
-  $('report').hidden = false;
+  $('share-code-row').hidden = true;
   $('share-link').hidden = true;
+  $('share-status').textContent = '';
+  $('report').hidden = false;
   $('share-status').textContent = '';
   renderOriginal();
   renderItems();
@@ -643,15 +645,24 @@ function leaveReview() {
   if (location.hash.startsWith('#back=')) history.replaceState(null, '', location.pathname);
 }
 
+$('copy-code').addEventListener('click', () => copy($('copy-code'), $('share-code').value));
 $('share').addEventListener('click', () => {
   if (saveTimer) persist();
-  makeLink('share', sharePayload(report, currentQuestions()),
+  // One code per report, so the client keeps using the same one.
+  if (!report.shareCode) {
+    report.shareCode = newCode();
+    persist();
+  }
+  $('share-code').value = report.shareCode;
+  $('share-code-row').hidden = false;
+  makeLink('share', sharePayload(report, currentQuestions()), report.shareCode,
     { field: $('share-link'), status: $('share-status'), copy, button: $('share') });
 });
 
 route({
   copy,
   findReport: (id) => store.list().find((r) => r.id === id),
+  codes: () => store.list().map((r) => r.shareCode),
   report: () => report,
   open: (next) => {
     report = { checks: {}, extraChecks: [], briefOverride: null, questionsOverride: null, ...next };

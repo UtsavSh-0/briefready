@@ -1,22 +1,22 @@
 // The client view (#share=) and the freelancer's review of returned links (#back=).
 import { CATEGORIES, STATUS_LABELS, buildBrief } from './shared/core.js';
 import {
-  LONG_LINK, LinkError, decode, encode, cleanClient, clientEdit, diff, applyChange, fingerprint,
+  LONG_LINK, LinkError, decode, encode, readLink, cleanCode, cleanClient, clientEdit, diff, applyChange, fingerprint,
 } from './shared/share.js';
 import { $, el, highlight } from './dom.js';
 
 const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 
 /** Builds a link, shows it in `field`, copies it, and says what happened. */
-export async function makeLink(kind, payload, { field, status, copy, button }) {
+export async function makeLink(kind, payload, code, { field, status, copy, button }) {
   status.textContent = '';
   field.hidden = true;
   try {
-    const link = `${location.origin}${location.pathname}#${kind}=${await encode(payload)}`;
+    const link = `${location.origin}${location.pathname}#${kind}=${await encode(payload, code)}`;
     field.value = link;
     field.hidden = false;
     status.textContent = [
-      `Link ready (${link.length.toLocaleString()} characters). Anyone with it can read the brief.`,
+      `Encrypted link ready (${link.length.toLocaleString()} characters). It opens only with the code.`,
       link.length > LONG_LINK ? 'It is long: check that your chat or email app does not cut it off.' : '',
       local ? 'It points at this computer, so other people can only open it once the site is deployed.' : '',
     ].filter(Boolean).join(' ');
@@ -28,7 +28,7 @@ export async function makeLink(kind, payload, { field, status, copy, button }) {
 
 /* ---------- Client view ---------- */
 
-function clientView(payload, { copy }) {
+function clientView(payload, code, { copy }) {
   const key = `briefready.client.${fingerprint(JSON.stringify(payload))}`;
   let state = { items: structuredClone(payload.items), answers: payload.questions.map(() => '') };
   try {
@@ -116,22 +116,24 @@ function clientView(payload, { copy }) {
   $('send-back').addEventListener('click', () => makeLink('back', {
     ...payload, kind: 'back',
     client: { items: state.items, answers: payload.questions.map((_, i) => state.answers[i] || '') },
-  }, { field: $('client-link'), status: $('client-status'), copy, button: $('send-back') }));
+  }, code, { field: $('client-link'), status: $('client-status'), copy, button: $('send-back') }));
   $('client').hidden = false;
 }
 
 /* ---------- Freelancer's review ---------- */
 
-function reviewView(payload, host) {
+function reviewView(payload, code, host) {
   const changes = diff(payload);
   // Uses the saved report only if it is for the same request; nothing is
   // written to history until a change is accepted.
   const saved = host.findReport(payload.rid);
-  const own = saved && saved.request === payload.request ? saved : null;
+  // The code must be the one issued for that report, not just any valid code.
+  const own = saved && saved.request === payload.request && saved.shareCode === code ? saved : null;
   host.open(own || {
     id: own || !saved ? payload.rid || `r${Date.now().toString(36)}` : `r${Date.now().toString(36)}`,
     createdAt: Date.now(), request: payload.request, items: structuredClone(payload.items),
     questionsOverride: payload.questions.map((q) => q.text),
+    shareCode: code,
   });
 
   const name = (category) => CATEGORIES.find((c) => c.key === category)?.label || '';
@@ -178,21 +180,64 @@ function reviewView(payload, host) {
 
 /* ---------- Routing ---------- */
 
+const remembered = (data) => `briefready.code.${fingerprint(data)}`;
+
+// Asks for the code until one opens the link.
+function askForCode(data) {
+  return new Promise((resolve, reject) => {
+    const form = $('code-form');
+    const submit = async (event) => {
+      event.preventDefault();
+      const code = cleanCode($('code-input').value);
+      try {
+        const payload = await decode(data, code);
+        form.removeEventListener('submit', submit);
+        $('code-gate').hidden = true;
+        resolve({ payload, code });
+      } catch (error) {
+        if (error.reason !== 'code') { $('code-gate').hidden = true; reject(error); return; }
+        $('code-status').textContent = code ? error.message : 'A code has 16 letters and numbers.';
+      }
+    };
+    form.addEventListener('submit', submit);
+    $('code-gate').hidden = false;
+    $('code-input').focus();
+  });
+}
+
+// Tries codes this browser already holds before asking.
+async function unlock(data, known) {
+  for (const code of known.filter(Boolean)) {
+    try { return { payload: await decode(data, code), code }; } catch (error) {
+      if (error.reason !== 'code') throw error;
+    }
+  }
+  return askForCode(data);
+}
+
 export async function route(host) {
   addEventListener('hashchange', () => location.reload());
   const match = location.hash.match(/^#(share|back)=([\s\S]*)$/);
   if (!match) return;
   const [, kind, data] = match;
-  if (kind === 'share') document.body.classList.add('shared-mode');
+  document.body.classList.add('shared-mode');
   try {
-    const payload = await decode(data);
+    if (!globalThis.crypto?.subtle) throw new Error('no crypto');
+    readLink(data);
+    let tab = '';
+    try { tab = sessionStorage.getItem(remembered(data)) || ''; } catch { /* ask again */ }
+    const { payload, code } = await unlock(data, [tab, ...(kind === 'back' ? host.codes() : [])]);
     if (payload.kind !== kind) throw new LinkError('broken');
-    if (kind === 'share') clientView(payload, host);
-    else reviewView(payload, host);
+    try { sessionStorage.setItem(remembered(data), code); } catch { /* ask again next time */ }
+    if (kind === 'share') clientView(payload, code, host);
+    else {
+      document.body.classList.remove('shared-mode');
+      reviewView(payload, code, host);
+    }
   } catch (error) {
     document.body.classList.add('shared-mode');
     $('link-error-text').textContent = error instanceof LinkError ? error.message
-      : 'This browser could not open the link. Try an up-to-date browser.';
+      : 'This browser could not open the link. Use an up-to-date browser and an https address.';
     $('link-error').hidden = false;
   }
 }

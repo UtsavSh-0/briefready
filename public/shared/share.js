@@ -12,9 +12,10 @@ const MAX_ITEMS = 80;
 
 export class LinkError extends Error {
   constructor(reason) {
-    super(reason === 'big'
-      ? 'This brief is too large for a link. Remove some items or shorten long answers, then try again.'
-      : 'This link is broken or incomplete. Ask the sender to copy the whole link again.');
+    super({
+      big: 'This brief is too large for a link. Remove some items or shorten long answers, then try again.',
+      code: 'That code does not open this link. Check the code. If it is correct, the link was changed or is not from the person who gave you the code.',
+    }[reason] || 'This link is broken, incomplete or from an older version. Ask the sender for a new link.');
     this.reason = reason;
   }
 }
@@ -88,25 +89,70 @@ async function pipe(bytes, stream, limit = Infinity) {
   return new Uint8Array(await new Blob(chunks).arrayBuffer());
 }
 
-export async function encode(payload) {
+// Links are encrypted and tamper-checked with AES-GCM. The code that opens them
+// is never part of the link: it is sent separately. Without it a link cannot be
+// read, altered or made up.
+const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'; // no I, L, O or U
+const VERSION = 2;
+
+/** A random 80-bit code, written XXXX-XXXX-XXXX-XXXX. */
+export function newCode() {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, (b) => ALPHABET[b % 32]).join('').match(/.{4}/g).join('-');
+}
+
+/** Forgives case, spaces, dashes and look-alike letters. '' if it cannot be a code. */
+export function cleanCode(text) {
+  const c = String(text).toUpperCase().replace(/[^0-9A-Z]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1');
+  return c.length === 16 && [...c].every((ch) => ALPHABET.includes(ch)) ? c.match(/.{4}/g).join('-') : '';
+}
+
+// The code is random, not a chosen password, so no slow key stretching is needed.
+async function keyFor(code, salt) {
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(cleanCode(code)), 'HKDF', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt, info: new TextEncoder().encode('briefready-link') },
+    base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+
+export async function encode(payload, code) {
   validate(payload); // never produce a link that cannot be opened
+  if (!cleanCode(code)) throw new LinkError('code');
   const json = new TextEncoder().encode(JSON.stringify(payload));
   if (json.length > MAX_BYTES) throw new LinkError('big');
-  const bytes = await pipe(json, new CompressionStream('deflate-raw'));
+  const packed = await pipe(json, new CompressionStream('deflate-raw'));
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const sealed = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await keyFor(code, salt), packed));
   let binary = '';
-  for (const b of bytes) binary += String.fromCharCode(b);
+  for (const b of [VERSION, ...salt, ...iv, ...sealed]) binary += String.fromCharCode(b);
   const text = btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   if (text.length > MAX_LINK) throw new LinkError('big');
   return text;
 }
 
-export async function decode(text) {
+/** Throws if the text is not a link at all, before anyone is asked for a code. */
+export function readLink(text) {
   if (text.length > MAX_LINK) throw new LinkError('big');
   if (!/^[A-Za-z0-9_-]+$/.test(text)) throw new LinkError('broken');
+  let binary;
+  try { binary = atob(text.replace(/-/g, '+').replace(/_/g, '/')); } catch { throw new LinkError('broken'); }
+  const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+  if (bytes.length < 46 || bytes[0] !== VERSION) throw new LinkError('broken');
+  return bytes;
+}
+
+export async function decode(text, code) {
+  const bytes = readLink(text);
+  if (!cleanCode(code)) throw new LinkError('code');
+  let packed;
   try {
-    const binary = atob(text.replace(/-/g, '+').replace(/_/g, '/'));
-    const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
-    const json = await pipe(bytes, new DecompressionStream('deflate-raw'), MAX_BYTES);
+    packed = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.slice(17, 29) },
+      await keyFor(code, bytes.slice(1, 17)), bytes.slice(29));
+  } catch {
+    throw new LinkError('code'); // wrong code, or the link was changed
+  }
+  try {
+    const json = await pipe(new Uint8Array(packed), new DecompressionStream('deflate-raw'), MAX_BYTES);
     return validate(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(json)));
   } catch (error) {
     throw error instanceof LinkError ? error : new LinkError('broken');
